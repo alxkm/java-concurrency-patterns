@@ -455,13 +455,11 @@ The same choices as decision trees, with the counter and thread-type cases too:
 
 ### Atomics
 - [AtomicExample.java](./src/main/java/org/alxkm/patterns/atomics/AtomicExample.java): Demonstrates basic atomic operations.
-- [AtomicIntegerFieldUpdaterExample.java](./src/main/java/org/alxkm/patterns/atomics/AtomicIntegerFieldUpdaterExample.java): Demonstrates atomic field updater for integer fields.
-- [AtomicLongFieldUpdaterExample.java](./src/main/java/org/alxkm/patterns/atomics/AtomicLongFieldUpdaterExample.java): Demonstrates atomic field updater for long fields.
 - [AtomicMarkableReferenceExample.java](./src/main/java/org/alxkm/patterns/atomics/AtomicMarkableReferenceExample.java): A lock-free sorted list, and why removing a node needs the mark: without it, an insert next to a remove is lost.
 - [AtomicReferenceArrayExample.java](./src/main/java/org/alxkm/patterns/atomics/AtomicReferenceArrayExample.java): Demonstrates atomic operations on arrays.
 - [AtomicReferenceExample.java](./src/main/java/org/alxkm/patterns/atomics/AtomicReferenceExample.java): Example of using AtomicReference.
-- [AtomicReferenceFieldUpdaterExample.java](./src/main/java/org/alxkm/patterns/atomics/AtomicReferenceFieldUpdaterExample.java): Demonstrates atomic field updater for reference fields.
 - [AtomicStampedReferenceExample.java](./src/main/java/org/alxkm/patterns/atomics/AtomicStampedReferenceExample.java): The ABA problem on a lock-free stack, and how the stamp catches it.
+- [FieldUpdaterExample.java](./src/main/java/org/alxkm/patterns/atomics/FieldUpdaterExample.java): A reference-counted buffer on plain volatile fields, the way Netty counts references: the three field updaters, the rules newUpdater enforces, and why retain() needs a compare-and-set loop.
 - [VarHandleGauge.java](./src/main/java/org/alxkm/patterns/atomics/VarHandleGauge.java): Atomic updates on plain fields through a VarHandle, one by fetch-and-add and one by a compare-and-set loop.
 
 ### Concurrent collections
@@ -1036,23 +1034,20 @@ The example is a mutex made of three overridden hooks. Its `tryRelease` checks t
 
 **AtomicReferenceArray** - An array of object references that can be updated atomically.
 
-**AtomicIntegerFieldUpdater, AtomicLongFieldUpdater, AtomicReferenceFieldUpdater** - These classes allow for atomic updates of fields by their names using reflection. The field offsets for CAS are determined in the constructor and cached, so the performance impact of reflection is minimal.
+**AtomicIntegerFieldUpdater, AtomicLongFieldUpdater, AtomicReferenceFieldUpdater** - Atomic updates on an ordinary volatile field of any instance, through one static updater, instead of an Atomic* object per instance. That saves an object per counter, which counts when there are millions of instances, such as pooled buffers. The example is a reference-counted buffer. retain() is a compare-and-set loop, not getAndIncrement, because it must refuse a buffer whose count is already zero; a plain increment would bring a freed buffer back. The free action is taken with getAndSet(null), so when two frees race, it runs once. newUpdater checks its rules when it is created: the field must be volatile, of the exact type (int, not Integer), and accessible to the caller, so for a private field the updater lives in the declaring class. The rule it cannot check is that every write goes through it: a plain `count++` elsewhere still loses updates.
 
 **VarHandle** - Since Java 9, the modern way to do what the field updaters do, and what several of the classes above are built on. A handle to a field or an array element offers the same atomic operations with a choice of memory ordering: plain, opaque, release/acquire and volatile. The weaker modes are what the JDK's own queues use for a one-way handover, where a full volatile pays for an ordering nobody needs.
 
 ### Examples
 
 [Atomics](./src/main/java/org/alxkm/patterns/atomics/AtomicExample.java)\
-[AtomicIntegerFieldUpdater](./src/main/java/org/alxkm/patterns/atomics/AtomicIntegerFieldUpdaterExample.java)\
-[AtomicLongFieldUpdater](./src/main/java/org/alxkm/patterns/atomics/AtomicLongFieldUpdaterExample.java)\
+[Field updaters: a reference-counted buffer](./src/main/java/org/alxkm/patterns/atomics/FieldUpdaterExample.java)\
 [AtomicMarkableReference](./src/main/java/org/alxkm/patterns/atomics/AtomicMarkableReferenceExample.java)\
 [AtomicReferenceArray](./src/main/java/org/alxkm/patterns/atomics/AtomicReferenceArrayExample.java)\
 [AtomicReference](./src/main/java/org/alxkm/patterns/atomics/AtomicReferenceExample.java)\
-[AtomicReferenceFieldUpdater](./src/main/java/org/alxkm/patterns/atomics/AtomicReferenceFieldUpdaterExample.java)\
 [AtomicStampedReference](./src/main/java/org/alxkm/patterns/atomics/AtomicStampedReferenceExample.java)\
 [VarHandle](./src/main/java/org/alxkm/patterns/atomics/VarHandleGauge.java)\
-[Release/acquire through a VarHandle](./src/main/java/org/alxkm/memorymodel/ReleaseAcquireExample.java)\
-[AtomicStampedReference](./src/main/java/org/alxkm/patterns/atomics/AtomicStampedReferenceExample.java)
+[Release/acquire through a VarHandle](./src/main/java/org/alxkm/memorymodel/ReleaseAcquireExample.java)
 
 ## Testing
 
