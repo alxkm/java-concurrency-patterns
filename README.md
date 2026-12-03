@@ -471,7 +471,7 @@ The same choices as decision trees, with the counter and thread-type cases too:
 ### Queue
 - [ArrayBlockingQueueExample.java](./src/main/java/org/alxkm/patterns/queue/ArrayBlockingQueueExample.java): Example of ArrayBlockingQueue usage.
 - [ConcurrentLinkedDequeExample.java](./src/main/java/org/alxkm/patterns/queue/ConcurrentLinkedDequeExample.java): Demonstrates usage of ConcurrentLinkedDeque.
-- [ConcurrentLinkedQueueExample.java](./src/main/java/org/alxkm/patterns/queue/ConcurrentLinkedQueueExample.java): Example of ConcurrentLinkedQueue usage.
+- [ConcurrentLinkedQueueExample.java](./src/main/java/org/alxkm/patterns/queue/ConcurrentLinkedQueueExample.java): Consumers on a non-blocking queue: why `while (!isEmpty()) poll()` throws and stops too early, and how a consumer knows the producers are done.
 - [CustomBlockingQueue.java](./src/main/java/org/alxkm/patterns/queue/CustomBlockingQueue.java): Example of a custom blocking queue.
 - [ProducerConsumerBlockingQueueExample.java](./src/main/java/org/alxkm/patterns/queue/ProducerConsumerBlockingQueueExample.java): Demonstrates producer-consumer problem using blocking queue.
 - [BlockingQueueSimpleExample.java](./src/main/java/org/alxkm/patterns/collections/BlockingQueueSimpleExample.java): Simple example of a blocking queue.
@@ -838,7 +838,7 @@ Improved implementations of HashMap, TreeMap with better support for multithread
 
 Thread-safe and non-blocking queue implementations based on linked nodes.
 
-**ConcurrentLinkedQueue<E>** - This implementation utilizes the wait-free algorithm devised by Michael & Scott, optimized to work efficiently with the garbage collector. Built on CAS, this algorithm ensures high-speed operations. However, it's worth noting that the size() method may incur significant overhead if called frequently, so it's advisable to minimize its usage.
+**ConcurrentLinkedQueue<E>** - This implementation uses the lock-free algorithm by Michael & Scott, built on CAS: a thread that is paused never holds up the others, and no call ever blocks. Every single call is thread-safe; a decision built from two calls is not. The usual consumer loop, `while (!queue.isEmpty()) { int item = queue.poll(); }`, has two bugs, and the example forces both. Two consumers can both pass isEmpty() for one item, and the one that loses gets null from poll(), which the unboxing turns into a NullPointerException; call poll() alone and check for null. And a consumer that finds the queue empty stops, although the producers may not have started yet: empty is not finished. The producers have to say they are done some other way, here with a count, and the consumer polls once more after it sees the count at zero, or an item offered at the last moment is left behind. A consumer that only waits should use a BlockingQueue and take() instead of spinning. size() walks the whole queue and is only an estimate while other threads change it.
 
 **ConcurrentLinkedDeque<E>** - Deque, pronounced as “Deck”, stands for Double-ended queue, indicating that data can be added to and removed from both ends. Consequently, this class supports both FIFO (First In First Out) and LIFO (Last In First Out) modes of operation. In practical scenarios, ConcurrentLinkedDeque should be employed only if LIFO functionality is indispensable, as its bidirectional nature costs throughput compared to ConcurrentLinkedQueue. Measured here it was about 27% slower on offer/poll; see [Benchmarks](#benchmarks).
 
