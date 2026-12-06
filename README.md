@@ -610,9 +610,11 @@ The same choices as decision trees, with the counter and thread-type cases too:
 - Description: Two or more threads block each other by holding resources the other needs.
 - Solution: Always acquire multiple locks in a consistent global order, use tryLock with timeouts, or avoid acquiring multiple locks if possible.
 
+Two blocks that take the same two locks in opposite orders are easy to spot and easy to fix. The deadlock that gets through review has one order in the source: a transfer locks the payer, then the payee. transfer(a, b) and transfer(b, a) running together take the two locks in opposite orders anyway, and a ring of payments (a pays b, b pays c, c pays a) deadlocks three threads, no two of which could deadlock alone. The fix is to take the order from the objects, not from the call: lock the account with the smaller id first, whichever one pays. The id has to be unique and fixed. Two accounts with the same key fall back to the order of the arguments, which is why System.identityHashCode needs a tie-breaking lock.
+
 #### Examples
-- [DeadlockExample.java](./src/main/java/org/alxkm/antipatterns/deadlock/DeadlockExample.java)
-- [DeadlockResolutionExample.java](./src/main/java/org/alxkm/antipatterns/deadlock/DeadlockResolutionExample.java)
+- [DeadlockExample.java](./src/main/java/org/alxkm/antipatterns/deadlock/DeadlockExample.java): two threads take two fixed locks in opposite orders and hang.
+- [DeadlockResolutionExample.java](./src/main/java/org/alxkm/antipatterns/deadlock/DeadlockResolutionExample.java): a ring of transfers with the worst timing forced: payer first, the JVM reports the deadlock; smaller id first, every transfer goes through.
 
 ### Forgotten Synchronization
 
@@ -1224,6 +1226,7 @@ To run specific test categories:
 
 #### Deadlock
 - [DeadlockExampleTest.java](./src/test/java/org/alxkm/antipatterns/deadlock/DeadlockExampleTest.java) - Detects deadlocks using ThreadMXBean
+- [DeadlockResolutionExampleTest.java](./src/test/java/org/alxkm/antipatterns/deadlock/DeadlockResolutionExampleTest.java) - Rings of 2, 3 and 5 transfers deadlock in argument order and go through in id order; accounts sharing an id deadlock again
 
 #### Forgotten Synchronization
 - [CounterTest.java](./src/test/java/org/alxkm/antipatterns/forgottensynchronization/CounterTest.java) - Both fixes lose no increment under contention; the unguarded counter never overcounts
