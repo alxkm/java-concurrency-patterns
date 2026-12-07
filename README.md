@@ -601,9 +601,11 @@ The same choices as decision trees, with the counter and thread-type cases too:
 - Description: A thread repeatedly checks a condition in a loop, wasting CPU cycles.
 - Solution: Use wait/notify mechanisms or higher-level concurrency constructs like CountDownLatch, CyclicBarrier, or Condition.
 
+A spinning thread stays RUNNABLE and keeps a core busy for the whole wait; a blocked thread is not run at all until another one wakes it. Measured over a 200 ms wait, spinning used about 200 ms of CPU, while wait/notifyAll and a CountDownLatch used next to none and returned a tenth of a millisecond after the signal. Sleeping between looks is still polling: little CPU, but the waiter wakes for nothing every interval and notices the signal up to an interval late. Blocking does not help if the waiter swallows interrupts. A loop that catches InterruptedException, sets the flag again and calls wait() again never waits: every wait() throws at once, and the thread spins. For a one-shot signal, a CountDownLatch of one does it all in two lines.
+
 #### Examples
-- [BusyWaitingExample.java](./src/main/java/org/alxkm/antipatterns/busywaiting/BusyWaitingExample.java)
-- [BusyWaitingResolution.java](./src/main/java/org/alxkm/antipatterns/busywaiting/BusyWaitingResolution.java)
+- [BusyWaitingExample.java](./src/main/java/org/alxkm/antipatterns/busywaiting/BusyWaitingExample.java): a thread spins on a volatile flag.
+- [BusyWaitingResolution.java](./src/main/java/org/alxkm/antipatterns/busywaiting/BusyWaitingResolution.java): four ways to wait for a gate to open (spinning, polling with sleep, wait/notifyAll, CountDownLatch), the CPU each one uses and how late it notices, and the wait that turns back into a spin when it swallows an interrupt.
 
 ### Nested Monitor Lockout (Deadlock)
 
@@ -1223,6 +1225,7 @@ To run specific test categories:
 
 #### Busy Waiting
 - [BusyWaitingExampleTest.java](./src/test/java/org/alxkm/antipatterns/busywaiting/BusyWaitingExampleTest.java) - Demonstrates CPU consumption and thread blocking issues
+- [BusyWaitingResolutionTest.java](./src/test/java/org/alxkm/antipatterns/busywaiting/BusyWaitingResolutionTest.java) - Every gate lets all its waiters through and keeps an early open(); the blocking ones leave the waiter WAITING and stop on an interrupt; a wakeup without open() and a caller holding the gate's monitor change nothing
 
 #### Deadlock
 - [DeadlockExampleTest.java](./src/test/java/org/alxkm/antipatterns/deadlock/DeadlockExampleTest.java) - Detects deadlocks using ThreadMXBean
