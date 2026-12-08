@@ -532,7 +532,7 @@ The same choices as decision trees, with the counter and thread-type cases too:
 - [BalkingPatternExample.java](./src/main/java/org/alxkm/patterns/balking/BalkingPatternExample.java): Demonstrates the Balking pattern.
 
 ### Guarded suspension pattern
-- [GuardedSuspensionExample.java](./src/main/java/org/alxkm/patterns/guardedsuspension/GuardedSuspensionExample.java): Demonstrates the Guarded Suspension pattern.
+- [GuardedSuspensionExample.java](./src/main/java/org/alxkm/patterns/guardedsuspension/GuardedSuspensionExample.java): A request queue that balks (poll), waits (take) or waits a while (poll with a timeout) when it is empty. The check, the wait and the action share one lock: split them into two synchronized blocks and another consumer takes the request in between. wait(timeout) in a plain while loop never times out, because each timed-out wait is followed by another; the timed poll counts down to one deadline and waits only for the time left, however often it is woken.
 
 ### Immutable pattern
 - [Immutable.java](./src/main/java/org/alxkm/patterns/immutable/Immutable.java): Example of an immutable object.
@@ -1144,7 +1144,7 @@ To run specific test categories:
 - [FutureExampleTest.java](./src/test/java/org/alxkm/patterns/future/FutureExampleTest.java)
 
 #### Guarded Suspension
-- [GuardedSuspensionExampleTest.java](./src/test/java/org/alxkm/patterns/guardedsuspension/GuardedSuspensionExampleTest.java)
+- [GuardedSuspensionExampleTest.java](./src/test/java/org/alxkm/patterns/guardedsuspension/GuardedSuspensionExampleTest.java) - One request goes to one of two waiting consumers; the guard and the action apart lose the request; the timed poll keeps its deadline under a stream of wakeups and after one just before it; wait(timeout) in a loop is still waiting after four timeouts
 
 #### Immutable Pattern
 - [ImmutableTest.java](./src/test/java/org/alxkm/patterns/immutable/ImmutableTest.java)
