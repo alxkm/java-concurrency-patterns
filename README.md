@@ -464,7 +464,7 @@ The same choices as decision trees, with the counter and thread-type cases too:
 
 ### Concurrent collections
 - [ConcurrentHashMapExample.java](./src/main/java/org/alxkm/patterns/collections/ConcurrentHashMapExample.java): Demonstrates usage of ConcurrentHashMap.
-- [ConcurrentSkipListMapExample.java](./src/main/java/org/alxkm/patterns/collections/ConcurrentSkipListMapExample.java): Example of using ConcurrentSkipListMap.
+- [ConcurrentSkipListMapExample.java](./src/main/java/org/alxkm/patterns/collections/ConcurrentSkipListMapExample.java): Counting events over a sliding window: the window is a range of sorted keys, merge loses no event where getOrDefault then put does, a scan is weakly consistent, and a synchronized TreeMap has to be locked for the whole scan.
 - [ConcurrentSkipListSetExample.java](./src/main/java/org/alxkm/patterns/collections/ConcurrentSkipListSetExample.java): Demonstrates usage of ConcurrentSkipListSet.
 - [CopyOnWriteArrayListExample.java](./src/main/java/org/alxkm/patterns/collections/CopyOnWriteArrayListExample.java): Example of CopyOnWriteArrayList usage.
 
@@ -825,7 +825,7 @@ Improved implementations of HashMap, TreeMap with better support for multithread
 
 **ConcurrentNavigableMap<K,V>** - This interface extends the NavigableMap interface and mandates that objects implementing ConcurrentNavigableMap are used as return values. All iterators provided by this interface are designated as safe for use and are programmed not to throw ConcurrentModificationException.
 
-**ConcurrentSkipListMap<K, V>** - This class serves as a thread-safe equivalent of TreeMap. It organizes data based on keys and ensures an average performance of log(N) for operations like containsKey, get, put, remove, and similar operations.
+**ConcurrentSkipListMap<K, V>** - This class serves as a thread-safe equivalent of TreeMap. It organizes data based on keys and ensures an average performance of log(N) for operations like containsKey, get, put, remove, and similar operations. It takes no lock, so threads that write, read and scan it never wait for each other. Use it when you need the keys in order: a range such as "the events of the last second" is a view, `subMap(now - window, now)`, and dropping old entries is `headMap(cutoff).clear()`. Each call is atomic, two calls together are not: `put(k, getOrDefault(k, 0) + 1)` loses an update made between them, `merge(k, 1L, Long::sum)` does not. Under contention the map may run the function of `merge` or `compute` more than once, so it must have no side effects. Scans are weakly consistent. They never throw ConcurrentModificationException and see every entry that was there when they began, but an entry added during the scan is missed if it lies behind the scan and may be found if it lies ahead. A total over a range is therefore not the total at any one moment. `size()` walks the whole map. The older choice, a TreeMap behind `Collections.synchronizedNavigableMap`, locks each call but not a scan: scanning a view without holding the map's lock throws ConcurrentModificationException when another thread adds a key, and holding it stops every writer until the scan ends.
 
 **ConcurrentSkipListSet<E>** - This class implements the Set interface and is built upon ConcurrentSkipListMap for thread-safe set operations.
 
@@ -1130,6 +1130,7 @@ To run specific test categories:
 
 #### Collections
 - [ConcurrentHashMapExampleTest.java](./src/test/java/org/alxkm/patterns/collections/ConcurrentHashMapExampleTest.java)
+- [ConcurrentSkipListMapExampleTest.java](./src/test/java/org/alxkm/patterns/collections/ConcurrentSkipListMapExampleTest.java)
 - [ConcurrentSkipListSetExampleTest.java](./src/test/java/org/alxkm/patterns/collections/ConcurrentSkipListSetExampleTest.java)
 - [CopyOnWriteArrayListExampleTest.java](./src/test/java/org/alxkm/patterns/collections/CopyOnWriteArrayListExampleTest.java)
 
