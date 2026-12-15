@@ -682,13 +682,21 @@ Two blocks that take the same two locks in opposite orders are easy to spot and 
 
 ### Lock Contention
 
-- Description: Multiple threads trying to acquire the same lock, leading to reduced performance.
-- Solution: Reduce the granularity of locks, use read-write locks, or employ lock-free data structures.
+- Description: Slow work done while holding a lock that quick calls need too. A price lookup takes no time, but it waits as long as a page is being rendered under the same lock.
+- Solution: Hold the lock only for the quick parts: copy what the slow work needs, let go, do the work, and take the lock again to store the result.
+
+A read-write lock does not help when the slow part is a read. Lookups share the lock with it only until somebody writes: the writer waits for the slow reader, and new readers queue behind the writer.
+
+Letting go of the lock in the middle has its own trap. Two rebuilds can overlap, and the one that began first, with older data, may finish last and replace the newer result. Keep a version with the data, and store a result only if nothing newer is there.
+
+A lock held for a few instructions by everybody all the time, such as a counter's, has nothing to move out. There the way out is to share less; see [Counters](#counters) for what a LongAdder gains.
+
+In a thread dump a thread waiting for a monitor is BLOCKED and the dump names the holder. A thread waiting for a read-write lock is WAITING, and while readers hold it there is no owner to name.
 
 #### Examples
-- [LockContentionExample.java](./src/main/java/org/alxkm/antipatterns/lockcontention/LockContentionExample.java)
-- [LockContentionResolution.java](./src/main/java/org/alxkm/antipatterns/lockcontention/LockContentionResolution.java)
-- [StampedLockExample.java](./src/main/java/org/alxkm/antipatterns/lockcontention/StampedLockExample.java)
+- [LockContentionExample.java](./src/main/java/org/alxkm/antipatterns/lockcontention/LockContentionExample.java): a page rendered while holding the lock that every price lookup needs, once with synchronized and once under a read lock.
+- [LockContentionResolution.java](./src/main/java/org/alxkm/antipatterns/lockcontention/LockContentionResolution.java): the page rendered from a copy with the lock let go, and the older page that replaces the newer one if the version is not checked.
+- [StampedLockExample.java](./src/main/java/org/alxkm/antipatterns/lockcontention/StampedLockExample.java): a read that takes no lock, checks whether a write got in its way, and takes the read lock only then.
 
 ### Improper Use of ThreadLocal
 
@@ -1252,7 +1260,9 @@ To run specific test categories:
 - [SingletonVariantsTest.java](./src/test/java/org/alxkm/antipatterns/lackofthreadsafetyinsingletons/SingletonVariantsTest.java)
 
 #### Lock Contention
-- [LockContentionResolutionTest.java](./src/test/java/org/alxkm/antipatterns/lockcontention/LockContentionResolutionTest.java)
+- [LockContentionExampleTest.java](./src/test/java/org/alxkm/antipatterns/lockcontention/LockContentionExampleTest.java) - Every call is BLOCKED by a rendering under synchronized; under a read lock one waiting price change makes every lookup wait
+- [LockContentionResolutionTest.java](./src/test/java/org/alxkm/antipatterns/lockcontention/LockContentionResolutionTest.java) - Every call answers during a rendering; an older rebuild that finishes last replaces the newer page only when the version is not checked
+- [StampedLockExampleTest.java](./src/test/java/org/alxkm/antipatterns/lockcontention/StampedLockExampleTest.java) - Every increment is counted
 
 #### Non-Atomic Compound Actions
 - [CompoundActionTest.java](./src/test/java/org/alxkm/antipatterns/nonatomiccompoundactions/CompoundActionTest.java) - Shows check-then-act losing updates, and the atomic version not
