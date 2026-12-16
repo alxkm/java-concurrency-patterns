@@ -82,6 +82,31 @@ was 24x ahead, because its reads take no lock and reads dominate the total. Read
 separately though: 4.1 against 5.8 at 1000 elements, and every write copies the whole array, so it
 degrades with size.
 
+## Two values that must be read together
+
+```mermaid
+flowchart TD
+    A["Two or more fields<br/>that belong together"] --> B{"Small enough to copy<br/>on every write?"}
+    B -->|yes| C["Immutable record in an<br/>AtomicReference or volatile<br/>5296 ops/us at 8 threads"]
+    B -->|no| D{"Many short reads,<br/>few writes?"}
+    D -->|yes| E["StampedLock, optimistic read<br/>3658 ops/us at 8 threads<br/>not reentrant"]
+    D -->|no| F{"Does a read<br/>take long?"}
+    F -->|yes| G["ReentrantReadWriteLock"]
+    F -->|no| H["synchronized<br/>30 ops/us at 8 threads"]
+```
+
+Reads per microsecond:
+
+| | 1 thread | 8 threads | 7 threads, while another writes |
+|---|---|---|---|
+| `synchronized` | 95.4 | 29.9 | 27.8 |
+| `ReentrantReadWriteLock`, read lock | 99.4 | 9.1 | 9.1 |
+| `StampedLock`, optimistic read | 727.4 | 3658.3 | 1229.6 |
+| immutable pair in a volatile field | 1048.9 | 5296.0 | 3723.1 |
+
+With short reads the read lock is slower than `synchronized`, although its readers never wait for each
+other: every one of them writes to the lock twice, all to the same cache line.
+
 ## Virtual or platform threads
 
 ```mermaid
