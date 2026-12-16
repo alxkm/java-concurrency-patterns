@@ -448,6 +448,28 @@ the whole array. At 100,000 elements CopyOnWrite writes become both slower and v
 throughput still favoured CopyOnWrite at every size tested, which is a statement about this workload
 rather than a general rule.
 
+### Two values that belong together
+
+[PairReadBenchmark.java](./src/jmh/java/org/alxkm/benchmark/PairReadBenchmark.java) reads two longs that
+must come from the same moment. All the figures are reads:
+
+| | 1 thread | 8 threads | 7 threads, while another writes |
+|---|---|---|---|
+| `synchronized` | 95.4 | 29.9 | 27.8 |
+| `ReentrantReadWriteLock`, read lock | 99.4 | 9.1 | 9.1 |
+| `StampedLock`, optimistic read | 727.4 | 3658.3 | 1229.6 |
+| immutable pair in a volatile field | 1048.9 | 5296.0 | 3723.1 |
+
+The read lock is the surprise. Its readers never wait for each other, and at 8 threads it is still three
+times slower than `synchronized`. Each reader writes to the lock when it comes and when it goes, and all
+those writes fight over one cache line. A read lock pays when a read takes long, not when there are many
+short ones.
+
+The two that write nothing get faster with every thread. An optimistic read only checks afterwards that no
+write got in its way. With a writer around some reads have to be done again, and the result swings a lot
+(± 436). For two longs, replacing a small immutable object is both the fastest and the simplest;
+`StampedLock` is for state too big to copy on every write.
+
 The same choices as decision trees, with the counter and thread-type cases too:
 [docs/diagrams/07-choosing.md](./docs/diagrams/07-choosing.md).
 
@@ -696,7 +718,7 @@ In a thread dump a thread waiting for a monitor is BLOCKED and the dump names th
 #### Examples
 - [LockContentionExample.java](./src/main/java/org/alxkm/antipatterns/lockcontention/LockContentionExample.java): a page rendered while holding the lock that every price lookup needs, once with synchronized and once under a read lock.
 - [LockContentionResolution.java](./src/main/java/org/alxkm/antipatterns/lockcontention/LockContentionResolution.java): the page rendered from a copy with the lock let go, and the older page that replaces the newer one if the version is not checked.
-- [StampedLockExample.java](./src/main/java/org/alxkm/antipatterns/lockcontention/StampedLockExample.java): a read that takes no lock, checks whether a write got in its way, and takes the read lock only then.
+- [StampedLockExample.java](./src/main/java/org/alxkm/antipatterns/lockcontention/StampedLockExample.java): for when the readers themselves are the contention. A stock level read with no lock and validated afterwards, a read lock converted to a write lock, and a method that waits for itself because the lock is not reentrant.
 
 ### Improper Use of ThreadLocal
 
@@ -1003,11 +1025,13 @@ Thus, by dividing into parts, it is possible to achieve their parallel processin
 
 **ReadWriteLock** - An interface for creating read/write locks. These locks are particularly useful when the system has many read operations and few write operations.
 
-**ReentrantReadWriteLock** - Commonly used in caches and other read-mostly structures. This class operates in two mutually exclusive modes: multiple readers can read data simultaneously, while only one writer can write data at a time. It pays only when reads are many, take a while and rarely overlap a write; each acquisition costs more than a plain lock, so with short reads ReentrantLock or synchronized is usually as fast. Two rules decide how to use it. There is no upgrade: a thread holding the read lock that calls writeLock().lock() waits for every reader to leave, itself included, so it waits forever. A downgrade is allowed: a writer may take the read lock and then let go of the write lock, so no other writer can change what it just wrote while it still uses it. The example is the cached-value pattern built on both. A reader that finds the value missing has to let go of the read lock before taking the write lock, and in that gap another thread may load it first, so the write path checks again. The tests also show that a new reader queues behind a waiting writer, even while the read lock is held, so a steady stream of readers cannot keep a writer out. The counter example shows two things that follow. What the read lock protects is not one number (an AtomicLong reads that safely, and every increment is a write anyway) but two that must be read together, a count and a sum: without the lock, a read in the middle of an add gets the new sum with the old count. And a thread that holds the read lock may take it again even with a writer queued, but if it waits for another thread that needs the read lock, that thread queues behind the writer, the writer waits for the read lock, and nobody moves.
+**ReentrantReadWriteLock** - Commonly used in caches and other read-mostly structures. This class operates in two mutually exclusive modes: multiple readers can read data simultaneously, while only one writer can write data at a time. It pays only when reads are many, take a while and rarely overlap a write; with many short reads it is slower than synchronized, three times slower at 8 threads [measured here](#two-values-that-belong-together). Two rules decide how to use it. There is no upgrade: a thread holding the read lock that calls writeLock().lock() waits for every reader to leave, itself included, so it waits forever. A downgrade is allowed: a writer may take the read lock and then let go of the write lock, so no other writer can change what it just wrote while it still uses it. The example is the cached-value pattern built on both. A reader that finds the value missing has to let go of the read lock before taking the write lock, and in that gap another thread may load it first, so the write path checks again. The tests also show that a new reader queues behind a waiting writer, even while the read lock is held, so a steady stream of readers cannot keep a writer out. The counter example shows two things that follow. What the read lock protects is not one number (an AtomicLong reads that safely, and every increment is a write anyway) but two that must be read together, a count and a sum: without the lock, a read in the middle of an add gets the new sum with the old count. And a thread that holds the read lock may take it again even with a writer queued, but if it waits for another thread that needs the read lock, that thread queues behind the writer, the writer waits for the read lock, and nobody moves.
 
 **ReentrantReadWriteLock.ReadLock** - A read lock for readers, obtained via readWriteLock.readLock().
 
 **ReentrantReadWriteLock.WriteLock** - A write lock for writers, obtained via readWriteLock.writeLock().
+
+**StampedLock** - A read-write lock whose readers can do without the lock. tryOptimisticRead() takes nothing; the reader copies the fields into locals and then asks validate() whether a write got in the way. Until it says yes the values may be from different moments and must not be used, and if it says no the read is done again under readLock(). Since such a reader writes nothing to shared memory, [its throughput grows with the number of threads](#two-values-that-belong-together), where a read lock's falls. It can also do what ReentrantReadWriteLock cannot, turn a read lock into a write lock: tryConvertToWriteLock() succeeds at once or returns 0, and after a 0 the thread has to let go, take the write lock and check again, or two threads both sell the last item. The price is that it is not reentrant and does not know its owner. A method that holds the write lock and calls another one that reads waits for itself for ever, an interrupt does not get it out, the JVM reports no deadlock, and any thread can unlock it. The example shows each of these. For one number volatile is enough, and for a few that fit into one immutable object, a volatile reference to it is faster and simpler.
 
 **LockSupport** - Designed for creating classes with locks. It includes methods for parking threads, serving as replacements for the deprecated Thread.suspend() and Thread.resume() methods. Each thread has one permit: `unpark(t)` makes it available and `park()` takes it, blocking only if it is not there. So an `unpark` that comes before the `park` is not lost, unlike a `notify` with nobody waiting yet. The example measures both orders (park returns in 0 ms, wait sleeps through its whole timeout) and builds a one-shot signal the way the JDK's synchronizers use park: a volatile flag, `park` in a loop because it may return spuriously, and `park(blocker)` so the thread dump says what the thread waits for.
 
@@ -1016,6 +1040,7 @@ Thus, by dividing into parts, it is possible to achieve their parallel processin
 [ReadWriteLock](./src/main/java/org/alxkm/patterns/locks/ReadWriteLockExample.java)\
 [ReentrantReadWriteLockCounter](./src/main/java/org/alxkm/patterns/locks/ReentrantReadWriteLockCounter.java)\
 [ReentrantReadWriteLockCounterExample](./src/main/java/org/alxkm/patterns/locks/ReentrantReadWriteLockCounterExample.java)\
+[StampedLock](./src/main/java/org/alxkm/antipatterns/lockcontention/StampedLockExample.java)\
 [AbstractOwnableSynchronizer](./src/main/java/org/alxkm/patterns/locks/AbstractOwnableSynchronizerExample.java)\
 [AbstractQueuedLongSynchronizer](./src/main/java/org/alxkm/patterns/locks/AbstractQueuedLongSynchronizerExample.java)\
 [AbstractQueuedSynchronizer](./src/main/java/org/alxkm/patterns/locks/AbstractQueuedSynchronizerExample.java)\
@@ -1262,7 +1287,7 @@ To run specific test categories:
 #### Lock Contention
 - [LockContentionExampleTest.java](./src/test/java/org/alxkm/antipatterns/lockcontention/LockContentionExampleTest.java) - Every call is BLOCKED by a rendering under synchronized; under a read lock one waiting price change makes every lookup wait
 - [LockContentionResolutionTest.java](./src/test/java/org/alxkm/antipatterns/lockcontention/LockContentionResolutionTest.java) - Every call answers during a rendering; an older rebuild that finishes last replaces the newer page only when the version is not checked
-- [StampedLockExampleTest.java](./src/test/java/org/alxkm/antipatterns/lockcontention/StampedLockExampleTest.java) - Every increment is counted
+- [StampedLockExampleTest.java](./src/test/java/org/alxkm/antipatterns/lockcontention/StampedLockExampleTest.java) - An undisturbed read takes no lock and a disturbed one is done again; of two orders for the last items one gets them; calling level() while holding the write lock hangs until another thread unlocks it
 
 #### Non-Atomic Compound Actions
 - [CompoundActionTest.java](./src/test/java/org/alxkm/antipatterns/nonatomiccompoundactions/CompoundActionTest.java) - Shows check-then-act losing updates, and the atomic version not
