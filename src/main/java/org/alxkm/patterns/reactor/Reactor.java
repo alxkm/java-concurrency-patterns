@@ -1,31 +1,53 @@
 package org.alxkm.patterns.reactor;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.nio.ByteBuffer;
-import java.nio.channels.ClosedSelectorException;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
+import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Handles service requests delivered concurrently to an application by one or more inputs.
+ * Serves many connections from one thread.
  * <p>
- * A single thread blocks in {@link Selector#select()}, and each time one or more channels become
- * ready it demultiplexes the readiness events and dispatches them: new connections are accepted and
- * registered for reads, and readable connections are drained and passed to an {@link EventHandler}.
- * That is the whole pattern -- one thread serving many connections, with no thread per connection
- * and no blocking I/O.
+ * The thread waits in {@link Selector#select()} until something is ready, and then deals with whatever
+ * that is: a new connection is accepted and registered for reading, and bytes that arrived are read and
+ * passed to an {@link EventHandler}. No connection has a thread of its own, and no call waits for one
+ * particular connection.
+ * <p>
+ * One thread for everything means three things have to be right:
+ * <ul>
+ *   <li><b>Only that thread touches the selector's keys.</b> They are not thread-safe. Closing the selector
+ *   from another thread empties the very set of keys the loop is going through, and the loop dies of a
+ *   ConcurrentModificationException, not every time but now and then. So {@link #stop()} closes nothing.
+ *   It leaves a note and wakes the thread, and the thread closes everything on its way out.</li>
+ *   <li><b>One connection must not bring down the others.</b> If the handler throws, its connection is
+ *   closed and the loop goes on. An exception that is a bug in the handler is reported to the thread's
+ *   uncaught exception handler, as if the thread had died of it, so that it does not go unnoticed.</li>
+ *   <li><b>The handler must not wait.</b> While it does, nobody else is served.</li>
+ * </ul>
+ * Closing a selector does not close the channels registered with it. Unless the reactor closes each of
+ * them, the clients stay connected to a server that will never read from them again.
  */
 public class Reactor implements Runnable {
-    private static final int READ_BUFFER_SIZE = 1024;
+    static final int READ_BUFFER_SIZE = 1024;
 
     private final Selector selector;
     private final ServerSocketChannel serverSocketChannel;
     private final EventHandler handler;
+
+    /**
+     * Set by whoever is going to close the channels: the thread in run(), or stop() if run() never began.
+     */
+    private final AtomicBoolean owned = new AtomicBoolean();
+    private volatile boolean stopped;
 
     /**
      * Constructs a new Reactor listening on the specified port.
@@ -55,37 +77,53 @@ public class Reactor implements Runnable {
     }
 
     /**
-     * Main execution loop of the Reactor, dispatching readiness events until the thread is
-     * interrupted or {@link #stop()} is called. This method should be invoked on its own thread.
+     * Serves connections until {@link #stop()} is called or the thread is interrupted, then closes them
+     * all, and the port too. Give it a thread of its own. Returns at once if the reactor was stopped
+     * before it began.
+     *
+     * @throws IllegalStateException if it has been run before.
+     * @throws UncheckedIOException  if waiting for events or accepting a connection fails. No new
+     *                               connection could come in after that, and a reactor that ends is easier
+     *                               to notice than one that has gone deaf.
      */
     @Override
     public void run() {
-        try {
-            while (!Thread.currentThread().isInterrupted()) {
-                selector.select();
-                Iterator<SelectionKey> selectedKeys = selector.selectedKeys().iterator();
-                while (selectedKeys.hasNext()) {
-                    SelectionKey key = selectedKeys.next();
-                    selectedKeys.remove();
-                    if (!key.isValid()) {
-                        continue;
-                    }
-                    try {
-                        if (key.isAcceptable()) {
-                            acceptConnection();
-                        } else if (key.isReadable()) {
-                            readFrom(key);
-                        }
-                    } catch (IOException e) {
-                        // One failed connection must not take the reactor down with it.
-                        closeQuietly(key);
-                    }
-                }
+        if (!owned.compareAndSet(false, true)) {
+            if (stopped) {
+                return;
             }
-        } catch (ClosedSelectorException e) {
-            // stop() closed the selector; this is the normal shutdown path.
+            throw new IllegalStateException("a reactor runs only once");
+        }
+        try {
+            while (isRunning()) {
+                selector.select();
+                dispatchReadyKeys();
+            }
         } catch (IOException e) {
             throw new UncheckedIOException("Reactor loop failed", e);
+        } finally {
+            closeEverything();
+        }
+    }
+
+    private boolean isRunning() {
+        return !stopped && !Thread.currentThread().isInterrupted();
+    }
+
+    private void dispatchReadyKeys() throws IOException {
+        Iterator<SelectionKey> readyKeys = selector.selectedKeys().iterator();
+        while (isRunning() && readyKeys.hasNext()) {
+            SelectionKey key = readyKeys.next();
+            readyKeys.remove();
+            // Each channel is registered for one thing only, so the channel tells what is ready. Asking the
+            // key, isReadable() and the like, throws if a handler has closed the channel in the meantime,
+            // and isValid() first does not help when another thread closes it between the two calls.
+            // Reading from a closed channel is just an IOException.
+            if (key.channel() == serverSocketChannel) {
+                acceptConnection();
+            } else {
+                serve((SocketChannel) key.channel());
+            }
         }
     }
 
@@ -97,56 +135,118 @@ public class Reactor implements Runnable {
      */
     private void acceptConnection() throws IOException {
         SocketChannel client = serverSocketChannel.accept();
-        if (client != null) {
+        if (client == null) {
+            return;
+        }
+        try {
             client.configureBlocking(false);
             client.register(selector, SelectionKey.OP_READ);
+        } catch (IOException e) {
+            // This one connection is no good. The port is fine, and so is everybody else.
+            closeQuietly(client);
         }
     }
 
     /**
-     * Drains a readable connection and dispatches the bytes to the handler, closing the connection
-     * once the peer has signalled end of stream.
+     * Reads what has arrived on one connection and passes it to the handler. Whatever goes wrong here
+     * costs this connection and no other.
      */
-    private void readFrom(SelectionKey key) throws IOException {
-        SocketChannel channel = (SocketChannel) key.channel();
-        ByteBuffer buffer = ByteBuffer.allocate(READ_BUFFER_SIZE);
-
-        int read = channel.read(buffer);
-        if (read < 0) {
-            // End of stream: the peer closed its side.
-            key.cancel();
-            channel.close();
-            return;
-        }
-        if (read == 0) {
-            return;
-        }
-
-        buffer.flip();
-        handler.onRead(channel, buffer);
-    }
-
-    /**
-     * Closes the channel behind a key, suppressing any secondary failure so that cleanup of one
-     * broken connection cannot abort the dispatch loop.
-     */
-    private static void closeQuietly(SelectionKey key) {
-        key.cancel();
+    private void serve(SocketChannel client) {
         try {
-            key.channel().close();
-        } catch (IOException ignored) {
-            // Nothing useful left to do for a connection we are already discarding.
+            readFrom(client);
+        } catch (IOException e) {
+            // The other side is gone, or the handler gave up on it. That is everyday life for a server.
+            closeQuietly(client);
+        } catch (RuntimeException e) {
+            // A bug in the handler. It must not stop the others from being served, nor go unnoticed.
+            closeQuietly(client);
+            Thread thread = Thread.currentThread();
+            thread.getUncaughtExceptionHandler().uncaughtException(thread, e);
+        }
+    }
+
+    private void readFrom(SocketChannel client) throws IOException {
+        ByteBuffer buffer = ByteBuffer.allocate(READ_BUFFER_SIZE);
+        int read = client.read(buffer);
+        if (read < 0) {
+            // End of stream: the other side closed the connection. Closing it here cancels its key too.
+            client.close();
+        } else if (read > 0) {
+            buffer.flip();
+            handler.onRead(client, buffer);
         }
     }
 
     /**
-     * Stops the Reactor by closing the selector and the server socket channel, which unblocks the
-     * dispatch loop and lets {@link #run()} return.
-     *
-     * @throws IOException If an I/O error occurs while closing the selector or the server channel.
+     * Asks the reactor to stop and returns without waiting for it. The thread in {@link #run()} finishes
+     * the handler call it is in, if any, dispatches nothing more, closes every connection and the port, and
+     * returns; join it to know that this has happened. If the reactor was never run, this closes the port.
+     * May be called from any thread, a handler included, and more than once.
      */
-    public void stop() throws IOException {
-        selector.close();
-        serverSocketChannel.close();
+    public void stop() {
+        stopped = true;
+        if (owned.compareAndSet(false, true)) {
+            closeEverything();
+        } else {
+            selector.wakeup();
+        }
+    }
+
+    /**
+     * Called once, by the only thread that still uses the selector.
+     */
+    private void closeEverything() {
+        for (SelectionKey key : selector.keys()) {
+            closeQuietly(key.channel());
+        }
+        closeQuietly(selector);
+    }
+
+    private static void closeQuietly(Closeable closeable) {
+        try {
+            closeable.close();
+        } catch (IOException ignored) {
+            // Nothing useful left to do for something we are already discarding.
+        }
+    }
+
+    public static void main(String[] args) throws IOException, InterruptedException {
+        Reactor reactor = new Reactor(0, (channel, data) -> {
+            String text = StandardCharsets.UTF_8.decode(data).toString();
+            if (text.startsWith("bad")) {
+                throw new IllegalArgumentException("cannot handle \"" + text + "\"");
+            }
+            String answer = text + ", says the thread " + Thread.currentThread().getName();
+            channel.write(ByteBuffer.wrap(answer.getBytes(StandardCharsets.UTF_8)));
+        });
+        Thread thread = Thread.ofPlatform().name("reactor")
+                .uncaughtExceptionHandler((t, e) -> System.out.println("  reported: " + e))
+                .start(reactor);
+        try (Socket anna = new Socket("localhost", reactor.getPort());
+             Socket ben = new Socket("localhost", reactor.getPort())) {
+            System.out.println("Two connections, one thread:");
+            System.out.println("  anna: " + ask(anna, "hello"));
+            System.out.println("  ben: " + ask(ben, "hi"));
+            System.out.println("The handler throws on ben's next message:");
+            System.out.println("  ben: " + ask(ben, "bad request"));
+            System.out.println("  anna: " + ask(anna, "still there?"));
+
+            reactor.stop();
+            thread.join();
+            System.out.println("After stop(): the thread is " + thread.getState() + ", anna: " + answerTo(anna));
+        } finally {
+            reactor.stop();
+        }
+    }
+
+    private static String ask(Socket socket, String text) throws IOException {
+        socket.getOutputStream().write(text.getBytes(StandardCharsets.UTF_8));
+        return answerTo(socket);
+    }
+
+    private static String answerTo(Socket socket) throws IOException {
+        byte[] answer = new byte[READ_BUFFER_SIZE];
+        int length = socket.getInputStream().read(answer);
+        return length < 0 ? "(connection closed)" : new String(answer, 0, length, StandardCharsets.UTF_8);
     }
 }

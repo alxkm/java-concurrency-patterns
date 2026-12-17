@@ -88,7 +88,7 @@ Most examples carry a `main` method and are meant to be read and run one at a ti
 IDE, or from the command line:
 
 ```bash
-./gradlew listExamples                            # all 93 of them
+./gradlew listExamples                            # all 96 of them
 ./gradlew runExample -Pexample=AccountExample     # a simple name is enough
 ./gradlew runExample -Pexample=org.alxkm.antipatterns.racecondition.AccountExample
 ```
@@ -566,8 +566,8 @@ The same choices as decision trees, with the counter and thread-type cases too:
 - [MultithreadedContext.java](./src/main/java/org/alxkm/patterns/multithreadedcontext/MultithreadedContext.java): Example of multithreaded context.
 
 ### Reactor pattern
-- [Reactor.java](./src/main/java/org/alxkm/patterns/reactor/Reactor.java): Example of the reactor pattern.
-- [EventHandler.java](./src/main/java/org/alxkm/patterns/reactor/EventHandler.java): The handler a Reactor dispatches readiness events to.
+- [Reactor.java](./src/main/java/org/alxkm/patterns/reactor/Reactor.java): Many connections served by one thread. Only that thread may touch the selector's keys, so stop() asks it to close everything instead of closing the selector under it, which under load killed the loop about once in a hundred stops. A handler that throws costs its own connection, not all of them.
+- [EventHandler.java](./src/main/java/org/alxkm/patterns/reactor/EventHandler.java): The handler a Reactor dispatches readiness events to. It gets bytes, not whole messages, and must not wait.
 
 ### Scheduler
 - [Scheduler.java](./src/main/java/org/alxkm/patterns/scheduler/Scheduler.java): Example of a task scheduler.
@@ -1216,7 +1216,7 @@ To run specific test categories:
 - [ReentrantReadWriteLockCounterTest.java](./src/test/java/org/alxkm/patterns/locks/ReentrantReadWriteLockCounterTest.java)
 
 #### Reactor Pattern
-- [ReactorTest.java](./src/test/java/org/alxkm/patterns/reactor/ReactorTest.java)
+- [ReactorTest.java](./src/test/java/org/alxkm/patterns/reactor/ReactorTest.java) - Stopping with several connections ready, from any thread or the handler itself, ends the loop and closes every connection and the port; a bug in the handler costs one connection and is reported
 
 #### Scheduler
 - [SchedulerTest.java](./src/test/java/org/alxkm/patterns/scheduler/SchedulerTest.java)
