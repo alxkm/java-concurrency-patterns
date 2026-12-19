@@ -674,13 +674,13 @@ Two blocks that take the same two locks in opposite orders are easy to spot and 
 
 ### Ignoring InterruptedException
 
-- Description: Swallowing or ignoring the InterruptedException, leading to threads that cannot be properly managed or interrupted.
-- Solution: Handle interruptions properly, typically by cleaning up and propagating the interruption status.
+- Description: Catching InterruptedException and not passing it on. Throwing it clears the thread's interrupt flag, so the exception is all that is left of the request to stop, and code that catches it and carries on has thrown the request away. The thread goes on working, and an executor's shutdownNow() cannot end it.
+- Solution: Let the exception out wherever the method may declare it. Where it cannot, in run() or in a lambda, set the flag again with Thread.currentThread().interrupt() and stop, or set it and then wrap the exception. Setting the flag and going round a loop that waits again is not a fix: every later wait throws at once.
 
 #### Examples
-- [IgnoringInterruptedException.java](./src/main/java/org/alxkm/antipatterns/ignoringinterruptedexception/IgnoringInterruptedException.java)
-- [PropagatingInterruptedException.java](./src/main/java/org/alxkm/antipatterns/ignoringinterruptedexception/PropagatingInterruptedException.java)
-- [ProperlyHandlingInterruptedException.java](./src/main/java/org/alxkm/antipatterns/ignoringinterruptedexception/ProperlyHandlingInterruptedException.java)
+- [IgnoringInterruptedException.java](./src/main/java/org/alxkm/antipatterns/ignoringinterruptedexception/IgnoringInterruptedException.java): Three ways to lose an interrupt in code that asks a source again after a pause. Catching it only cuts one pause short, and the caller gets an answer with no sign that it was asked to stop. Setting the flag and going round the loop turns a pause of an hour into ten thousand attempts in a fraction of a second. Wrapping it in an unchecked exception without the flag makes it look like any other failure.
+- [PropagatingInterruptedException.java](./src/main/java/org/alxkm/antipatterns/ignoringinterruptedexception/PropagatingInterruptedException.java): The retry that lets the exception out. The source is not asked again, and shutdownNow() ends the task in its pause.
+- [ProperlyHandlingInterruptedException.java](./src/main/java/org/alxkm/antipatterns/ignoringinterruptedexception/ProperlyHandlingInterruptedException.java): Where it cannot be passed on. A poller catches it once, at the top, and leaves the flag set; it also looks at the flag, since a source that always answers at once never makes it wait. A lambda sets the flag before it wraps. A wait that must not be given up puts the interrupt off and sets the flag again when it returns.
 
 ### Starting a Thread in a Constructor
 
@@ -1274,6 +1274,9 @@ To run specific test categories:
 
 #### Thread Leakage
 - [ThreadLeakageTest.java](./src/test/java/org/alxkm/antipatterns/threadleakage/ThreadLeakageTest.java) - Shows resource exhaustion from thread leaks
+
+#### Ignoring InterruptedException
+- [InterruptedExceptionHandlingTest.java](./src/test/java/org/alxkm/antipatterns/ignoringinterruptedexception/InterruptedExceptionHandlingTest.java) - A swallowed interrupt cuts one pause short and shutdownNow() cannot end the task; a flag set again inside a retry loop turns the pauses into a spin; the poller stops even when it never waits; getUninterruptibly() waits on and sets the flag when it returns
 
 #### Double-Checked Locking
 - [SingletonVariantsTest.java](./src/test/java/org/alxkm/antipatterns/doublechecklocking/SingletonVariantsTest.java) - Contrasts the broken idiom with the volatile and holder fixes

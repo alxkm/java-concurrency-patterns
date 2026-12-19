@@ -1,60 +1,86 @@
 package org.alxkm.antipatterns.ignoringinterruptedexception;
 
-import java.util.concurrent.Callable;
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.ExecutionException;
+import java.io.IOException;
+import java.time.Duration;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Another approach is to propagate the InterruptedException up the call stack, letting the caller
- * decide what cancellation means.
+ * The fix wherever the method may declare it: let InterruptedException out.
  * <p>
- * This is the better option whenever the method is allowed to declare it, because the caller keeps
- * both facts: that the work did not finish, and that the thread was asked to stop. Note that
- * {@link Runnable#run()} declares no checked exceptions, so a Runnable <em>cannot</em> propagate --
- * it is forced into {@link ProperlyHandlingInterruptedException}'s approach of restoring the flag.
- * Implementing {@link Callable} instead is what makes propagation available, and the executor then
- * delivers the exception to whoever calls {@link Future#get()}.
+ * {@link #fetchWithRetry} asks a source until it answers, and pauses after each failure. The pause is
+ * where an interrupt finds the thread, and the exception it throws goes straight out to the caller. The
+ * source is not asked again, and the caller keeps both facts: that there is no answer, and that the
+ * thread was asked to stop. What stopping means is the caller's business, so the caller decides.
+ * <p>
+ * A Callable can let the exception out too, since call() may throw it, and an executor's shutdownNow() or
+ * a Future's cancel(true) then ends the task in the middle of a pause. A Runnable cannot throw it, and
+ * neither can a lambda passed to a stream: {@link ProperlyHandlingInterruptedException} shows what to do
+ * there.
  */
-public class PropagatingInterruptedException implements Callable<Void> {
+public final class PropagatingInterruptedException {
 
     /**
-     * Performs a long-running task, letting an interruption propagate to the caller.
-     *
-     * @return {@code null}; the task produces no value.
-     * @throws InterruptedException if the thread is interrupted while working. It is deliberately
-     *                              neither caught nor logged here.
+     * Something that can fail and be asked again, such as another service.
      */
-    @Override
-    public Void call() throws InterruptedException {
+    @FunctionalInterface
+    public interface Source {
+
+        /**
+         * Asks once.
+         *
+         * @return the answer.
+         * @throws IOException if there is no answer this time.
+         */
+        String fetch() throws IOException;
+    }
+
+    private PropagatingInterruptedException() {
+    }
+
+    /**
+     * Asks the source until it answers, with a pause after each failure.
+     *
+     * @param source the source.
+     * @param pause  how long to wait before asking again.
+     * @return the first answer.
+     * @throws InterruptedException if the thread is interrupted during a pause, or already was when a pause
+     *                              began. The source is not asked again.
+     */
+    public static String fetchWithRetry(Source source, Duration pause) throws InterruptedException {
         while (true) {
-            // Simulating long-running task. Thread.sleep throws rather than returning early, so the
-            // exception simply travels up and out of call().
-            Thread.sleep(1000);
-            System.out.println("Working...");
+            try {
+                return source.fetch();
+            } catch (IOException noAnswer) {
+                Thread.sleep(pause);
+            }
         }
     }
 
+    /**
+     * Runs a task that asks a source with no answer and pauses for an hour, and shuts its pool down.
+     *
+     * @param args not used.
+     * @throws InterruptedException if interrupted while waiting for the pool.
+     */
     public static void main(String[] args) throws InterruptedException {
-        ExecutorService executor = Executors.newSingleThreadExecutor();
-        Future<Void> future = executor.submit(new PropagatingInterruptedException());
-
-        // Cancel the task after 3 seconds; cancel(true) interrupts the worker thread.
-        Thread.sleep(3000);
-        future.cancel(true);
-
-        try {
-            future.get();
-        } catch (ExecutionException e) {
-            // The task failed on its own terms and the cause arrives intact.
-            System.out.println("Task failed: " + e.getCause());
-        } catch (CancellationException e) {
-            // cancel(true) won the race, which is the expected outcome here.
-            System.out.println("Task was cancelled, and the interruption was not swallowed.");
+        AtomicInteger attempts = new AtomicInteger();
+        Source silent = () -> {
+            attempts.incrementAndGet();
+            throw new IOException("no answer");
+        };
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        pool.submit(() -> fetchWithRetry(silent, Duration.ofHours(1)));
+        while (attempts.get() == 0) {
+            Thread.onSpinWait();
         }
 
-        executor.shutdown();
+        pool.shutdownNow();
+
+        boolean ended = pool.awaitTermination(10, TimeUnit.SECONDS);
+        System.out.println("shutdownNow() ended the task in its pause: " + ended
+                + ", after " + attempts.get() + " attempt");
     }
 }
