@@ -494,7 +494,9 @@ The same choices as decision trees, with the counter and thread-type cases too:
 - [ArrayBlockingQueueExample.java](./src/main/java/org/alxkm/patterns/queue/ArrayBlockingQueueExample.java): Example of ArrayBlockingQueue usage.
 - [ConcurrentLinkedDequeExample.java](./src/main/java/org/alxkm/patterns/queue/ConcurrentLinkedDequeExample.java): Work stealing, the job a deque is made for: each worker takes its newest task from the head of its own deque, idle workers steal the oldest from the tail of another, and a count of pending tasks says when the work is done.
 - [ConcurrentLinkedQueueExample.java](./src/main/java/org/alxkm/patterns/queue/ConcurrentLinkedQueueExample.java): Consumers on a non-blocking queue: why `while (!isEmpty()) poll()` throws and stops too early, and how a consumer knows the producers are done.
-- [CustomBlockingQueue.java](./src/main/java/org/alxkm/patterns/queue/CustomBlockingQueue.java): Example of a custom blocking queue.
+- [CustomBlockingQueue.java](./src/main/java/org/alxkm/patterns/queue/CustomBlockingQueue.java): A bounded blocking queue built the way ArrayBlockingQueue is, a ring buffer, one lock and two conditions: a put() signals only where consumers wait, so signal() is enough and wakes a thread that can use the item, and a woken thread looks again in a loop, because another thread can get the lock first.
+- [BrokenBlockingQueues.java](./src/main/java/org/alxkm/patterns/queue/BrokenBlockingQueues.java): The same queue with one condition for producers and consumers, where a signal can wake a thread of the wrong kind and then everyone waits for ever, and with an if around await(), where a woken consumer reads an empty slot and a woken producer writes over an item nobody has taken.
+- [BoundedQueue.java](./src/main/java/org/alxkm/patterns/queue/BoundedQueue.java): put(), take() and size(), shared by the three queues so the example can run the same work on each.
 - [ProducerConsumerBlockingQueueExample.java](./src/main/java/org/alxkm/patterns/queue/ProducerConsumerBlockingQueueExample.java): Stopping consumers without losing work: a bounded queue, one poison pill per consumer, and why a consumer that catches InterruptedException and loops spins for ever.
 - [BlockingQueueSimpleExample.java](./src/main/java/org/alxkm/patterns/collections/BlockingQueueSimpleExample.java): A bounded buffer in front of a batching writer, like an asynchronous log appender: what a producer does when the buffer is full (fail, drop, wait, wait a while), the event lost by an ignored offer(), and a writer that batches with take() and drainTo().
 
@@ -1017,7 +1019,7 @@ Thus, by dividing into parts, it is possible to achieve their parallel processin
 
 ![image](images/Locks.png)
 
-**Condition** - An interface that provides alternative methods to the traditional wait/notify/notifyAll methods. A condition object is typically obtained from a lock using the lock.newCondition() method, allowing multiple wait/notify sets for a single object.
+**Condition** - An interface that provides alternative methods to the traditional wait/notify/notifyAll methods. A condition object is typically obtained from a lock using the lock.newCondition() method, allowing multiple wait/notify sets for a single object. A bounded queue is the usual reason to want two: producers wait on one and consumers on the other, so a signal() always wakes a thread that can go on. With a single wait set, as with synchronized, a notify() can wake a thread of the wrong kind, which goes back to waiting and uses up the wakeup; that is why such code has to call notifyAll(). See [CustomBlockingQueue](./src/main/java/org/alxkm/patterns/queue/CustomBlockingQueue.java).
 
 **Lock** - A fundamental interface in the lock framework that offers a more flexible approach to controlling access to resources or blocks compared to using synchronized. When using multiple locks, the release order can be arbitrary, and it provides an option to follow an alternative scenario if the lock is already held by another thread.
 
@@ -1210,7 +1212,7 @@ To run specific test categories:
 
 #### Queue
 - [ArrayBlockingQueueExampleTest.java](./src/test/java/org/alxkm/patterns/queue/ArrayBlockingQueueExampleTest.java)
-- [CustomBlockingQueueTest.java](./src/test/java/org/alxkm/patterns/queue/CustomBlockingQueueTest.java)
+- [CustomBlockingQueueTest.java](./src/test/java/org/alxkm/patterns/queue/CustomBlockingQueueTest.java) - Threads lined up in front of the queue's lock in a chosen order: a take() has to wake the producer waiting behind it, and with one condition it wakes a consumer and nobody moves again; a thread that gets the lock first takes the item or the slot a woken thread was woken for, and with an if the woken thread reads null or writes over an item
 
 #### Read-Write Lock
 - [ReentrantReadWriteLockCounterTest.java](./src/test/java/org/alxkm/patterns/locks/ReentrantReadWriteLockCounterTest.java)
