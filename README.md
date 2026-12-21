@@ -559,7 +559,8 @@ The same choices as decision trees, with the counter and thread-type cases too:
 - [GuardedSuspensionExample.java](./src/main/java/org/alxkm/patterns/guardedsuspension/GuardedSuspensionExample.java): A request queue that balks (poll), waits (take) or waits a while (poll with a timeout) when it is empty. The check, the wait and the action share one lock: split them into two synchronized blocks and another consumer takes the request in between. wait(timeout) in a plain while loop never times out, because each timed-out wait is followed by another; the timed poll counts down to one deadline and waits only for the time left, however often it is woken.
 
 ### Immutable pattern
-- [Immutable.java](./src/main/java/org/alxkm/patterns/immutable/Immutable.java): Example of an immutable object.
+- [RoutingConfig.java](./src/main/java/org/alxkm/patterns/immutable/RoutingConfig.java): A configuration that request threads read with no lock, so nothing about it may change once it is built. A record gives final fields and no setters, but copies nothing: the compact constructor copies the caller's list with List.copyOf, then checks the copy, and changing the configuration means building a new one.
+- [BrokenRoutingConfigs.java](./src/main/java/org/alxkm/patterns/immutable/BrokenRoutingConfigs.java): Four configurations with final fields and no setters that still change: one keeps the caller's list, one keeps an unmodifiable view of it, one checks the caller's list and copies it after, and a record keeps an array. Each checks that there is a server, and each can end up with none.
 
 ### Monitor object pattern
 - [MonitorObject.java](./src/main/java/org/alxkm/patterns/monitorobject/MonitorObject.java): Example of the monitor object pattern.
@@ -1184,7 +1185,7 @@ To run specific test categories:
 - [GuardedSuspensionExampleTest.java](./src/test/java/org/alxkm/patterns/guardedsuspension/GuardedSuspensionExampleTest.java) - One request goes to one of two waiting consumers; the guard and the action apart lose the request; the timed poll keeps its deadline under a stream of wakeups and after one just before it; wait(timeout) in a loop is still waiting after four timeouts
 
 #### Immutable Pattern
-- [ImmutableTest.java](./src/test/java/org/alxkm/patterns/immutable/ImmutableTest.java)
+- [RoutingConfigTest.java](./src/test/java/org/alxkm/patterns/immutable/RoutingConfigTest.java) - Later changes to the caller's list do not show, the list cannot be changed through the accessor, and a list emptied right after the check is refused; each broken configuration loses its servers to the caller, a reader of a kept list gets a ConcurrentModificationException, and a record with an array is changed through its accessor
 
 #### Monitor Object
 - [MonitorObjectTest.java](./src/test/java/org/alxkm/patterns/monitorobject/MonitorObjectTest.java)
