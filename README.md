@@ -563,7 +563,10 @@ The same choices as decision trees, with the counter and thread-type cases too:
 - [BrokenRoutingConfigs.java](./src/main/java/org/alxkm/patterns/immutable/BrokenRoutingConfigs.java): Four configurations with final fields and no setters that still change: one keeps the caller's list, one keeps an unmodifiable view of it, one checks the caller's list and copies it after, and a record keeps an array. Each checks that there is a server, and each can end up with none.
 
 ### Monitor object pattern
-- [MonitorObject.java](./src/main/java/org/alxkm/patterns/monitorobject/MonitorObject.java): Example of the monitor object pattern.
+- [Stock.java](./src/main/java/org/alxkm/patterns/monitorobject/Stock.java): A stock level as a monitor object: private state behind one private lock that every method holds, and listeners called after the lock is let go (an open call). Each change carries a version, because listeners called with no lock can hear of a newer change before an older one.
+- [NotifyingUnderTheLock.java](./src/main/java/org/alxkm/patterns/monitorobject/NotifyingUnderTheLock.java): The same stock level calling its listeners with the lock held: a slow listener keeps every reader waiting, and a dashboard that holds its own lock while it asks for the count deadlocks with it, though neither class takes two locks in a wrong order by itself.
+- [Dashboard.java](./src/main/java/org/alxkm/patterns/monitorobject/Dashboard.java): The second monitor object: shows the count, hears of changes as a listener and drops one older than what it shows.
+- [StockLevel.java](./src/main/java/org/alxkm/patterns/monitorobject/StockLevel.java): reserve(), restock(), current() and listeners, shared by the two stock levels.
 
 ### Multithreaded context
 - [MultithreadedContext.java](./src/main/java/org/alxkm/patterns/multithreadedcontext/MultithreadedContext.java): Example of multithreaded context.
@@ -1188,7 +1191,7 @@ To run specific test categories:
 - [RoutingConfigTest.java](./src/test/java/org/alxkm/patterns/immutable/RoutingConfigTest.java) - Later changes to the caller's list do not show, the list cannot be changed through the accessor, and a list emptied right after the check is refused; each broken configuration loses its servers to the caller, a reader of a kept list gets a ConcurrentModificationException, and a record with an array is changed through its accessor
 
 #### Monitor Object
-- [MonitorObjectTest.java](./src/test/java/org/alxkm/patterns/monitorobject/MonitorObjectTest.java)
+- [StockTest.java](./src/test/java/org/alxkm/patterns/monitorobject/StockTest.java) - A thread held inside the listeners: with an open call a reader and a dashboard refresh go through, under the lock the reader waits and the refresh ends in a deadlock the JVM finds and an interrupt cannot end; a listener that restocks makes the others hear version 2 before version 1
 
 #### Mutex
 - [MutexExampleTest.java](./src/test/java/org/alxkm/patterns/mutex/MutexExampleTest.java)
