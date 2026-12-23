@@ -550,7 +550,7 @@ The same choices as decision trees, with the counter and thread-type cases too:
 - [DoubleCheckedLockingSingleton.java](./src/main/java/org/alxkm/patterns/doublechecklocking/DoubleCheckedLockingSingleton.java): Demonstrates double-checked locking for singleton pattern. For the broken version without `volatile`, and the holder idiom that needs no locking at all, see [Double-checked locking](#double-checked-locking) under Antipatterns.
  
 ### Active object
-- [ActiveObject.java](./src/main/java/org/alxkm/patterns/activeobject/ActiveObject.java): Example of Active Object pattern.
+- [ActiveAccount.java](./src/main/java/org/alxkm/patterns/activeobject/ActiveAccount.java): An account with a thread of its own: calls queue requests and return futures, one request is atomic, and the balance needs no lock. If that thread waits for the account, in a method or in a caller's thenApply(), the answer is behind it in its own queue and it hangs, and the JVM reports no deadlock; thenCompose() does not wait.
 
 ### Balking pattern
 - [BalkingPatternExample.java](./src/main/java/org/alxkm/patterns/balking/BalkingPatternExample.java): Demonstrates the Balking pattern.
@@ -1158,7 +1158,7 @@ To run specific test categories:
 ### Pattern Tests
 
 #### Active Objects
-- [ActiveObjectTest.java](./src/test/java/org/alxkm/patterns/activeobject/ActiveObjectTest.java)
+- [ActiveAccountTest.java](./src/test/java/org/alxkm/patterns/activeobject/ActiveAccountTest.java) - Requests keep their order and a failed one does not stop the account; close() carries out what is queued; a request that waits for the account hangs it, and so does a continuation, but only if the future was not complete yet
 
 #### Atomics
 - [AtomicExampleTest.java](./src/test/java/org/alxkm/patterns/atomics/AtomicExampleTest.java)
