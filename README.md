@@ -488,7 +488,7 @@ The same choices as decision trees, with the counter and thread-type cases too:
 - [ConcurrentHashMapExample.java](./src/main/java/org/alxkm/patterns/collections/ConcurrentHashMapExample.java): A cache of slow loads filled three ways: check-then-load loads a key once per caller that missed it, computeIfAbsent loads it once but holds a bin lock while it loads, and a map of Futures (the Memoizer of Java Concurrency in Practice) loads it once outside any lock.
 - [ConcurrentSkipListMapExample.java](./src/main/java/org/alxkm/patterns/collections/ConcurrentSkipListMapExample.java): Counting events over a sliding window: the window is a range of sorted keys, merge loses no event where getOrDefault then put does, a scan is weakly consistent, and a synchronized TreeMap has to be locked for the whole scan.
 - [ConcurrentSkipListSetExample.java](./src/main/java/org/alxkm/patterns/collections/ConcurrentSkipListSetExample.java): Pending timeouts kept in due order: headSet(due).pollFirst() hands each due timeout to one thread, first() then remove() fires it twice or after a cancel, and a comparator by due time alone drops a second timeout due at the same time.
-- [CopyOnWriteArrayListExample.java](./src/main/java/org/alxkm/patterns/collections/CopyOnWriteArrayListExample.java): Example of CopyOnWriteArrayList usage.
+- [CopyOnWriteArrayListExample.java](./src/main/java/org/alxkm/patterns/collections/CopyOnWriteArrayListExample.java): A list of servers read on every call: each call on the list sees one array and two calls may see two, so size() then get() throws, a loop by index skips a server, and clear() then addAll() shows readers an empty list; and removeIf() runs its check under the lock.
 
 ### Queue
 - [ArrayBlockingQueueExample.java](./src/main/java/org/alxkm/patterns/queue/ArrayBlockingQueueExample.java): Example of ArrayBlockingQueue usage.
@@ -805,6 +805,8 @@ In a thread dump a thread waiting for a monitor is BLOCKED and the dump names th
 ![image](images/CopyOnWriteArrayList.png)
 
 The name is self-explanatory. All modification operations on the collection (add, set, remove) result in the creation of a new copy of the internal array. This ensures that when an iterator traverses the collection, a ConcurrentModificationException will not be thrown. It is important to note that only references to objects are copied during the array copy (shallow copy), meaning that access to the fields of elements is not thread-safe. CopyOnWrite collections are particularly useful when write operations are infrequent, such as when implementing a listener subscription mechanism and iterating through the listeners.
+
+That holds for one call. Two calls, such as `size()` and then `get(i)`, may look at two different copies, so code that needs both should work on one snapshot: a for-each loop, or `toArray()`.
 
 **CopyOnWriteArrayList<E>** - A thread-safe analogue of ArrayList, implemented with the CopyOnWrite algorithm.
 
@@ -1172,7 +1174,7 @@ To run specific test categories:
 - [ConcurrentHashMapExampleTest.java](./src/test/java/org/alxkm/patterns/collections/ConcurrentHashMapExampleTest.java)
 - [ConcurrentSkipListMapExampleTest.java](./src/test/java/org/alxkm/patterns/collections/ConcurrentSkipListMapExampleTest.java)
 - [ConcurrentSkipListSetExampleTest.java](./src/test/java/org/alxkm/patterns/collections/ConcurrentSkipListSetExampleTest.java)
-- [CopyOnWriteArrayListExampleTest.java](./src/test/java/org/alxkm/patterns/collections/CopyOnWriteArrayListExampleTest.java)
+- [CopyOnWriteArrayListExampleTest.java](./src/test/java/org/alxkm/patterns/collections/CopyOnWriteArrayListExampleTest.java) - The list under test makes the other thread's change itself, right between the two calls, so every broken version fails every time; a slow check in removeIf() blocks an add() but not a reader.
 
 #### Double Checked Locking
 - [DoubleCheckedLockingSingletonTest.java](./src/test/java/org/alxkm/patterns/doublechecklocking/DoubleCheckedLockingSingletonTest.java)

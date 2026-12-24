@@ -226,7 +226,7 @@ public class BlockingQueueSimpleExample {
     }
 
     private static String submitThirdEvent(WhenFull policy) throws InterruptedException {
-        BatchingWriter<String> writer = new BatchingWriter<>(2, 10, policy, batch -> { });
+        BatchingWriter<String> writer = new BatchingWriter<>(2, 1, policy, batch -> { });
         writer.submit("event 1");
         writer.submit("event 2");
         if (policy instanceof WhenFull.Wait) {
@@ -242,8 +242,8 @@ public class BlockingQueueSimpleExample {
             Thread.State whileFull = producer.getState();
             writer.writeNextBatch();
             producer.join();
-            return "the producer was " + whileFull + " until the writer took a batch, then " + writer.queued()
-                    + " event queued";
+            return "the producer was " + whileFull + " until the writer took an event, then " + writer.queued()
+                    + " events queued";
         }
         long start = System.nanoTime();
         try {

@@ -56,9 +56,12 @@ class BlockingQueueSimpleExampleTest {
         return Stream.of(WhenFull.FAIL, WhenFull.DROP, WhenFull.WAIT, WhenFull.waitAtMost(Duration.ofSeconds(1)));
     }
 
-    /** A writer whose buffer of 2 is already full. */
+    /**
+     * A writer whose buffer of 2 is already full. It writes one event at a time: with larger batches a
+     * producer woken by take() may or may not get its event in before drainTo(), and so into the same batch.
+     */
     private BatchingWriter<String> fullWriter(WhenFull policy) throws InterruptedException {
-        BatchingWriter<String> writer = new BatchingWriter<>(2, 10, policy, written::add);
+        BatchingWriter<String> writer = new BatchingWriter<>(2, 1, policy, written::add);
         assertTrue(writer.submit("event 1"));
         assertTrue(writer.submit("event 2"));
         return writer;
@@ -130,9 +133,10 @@ class BlockingQueueSimpleExampleTest {
         writer.writeNextBatch();
 
         assertTrue(producer.result().get());
-        assertEquals(List.of(List.of("event 1", "event 2")), written);
+        assertEquals(List.of(List.of("event 1")), written);
         writer.writeNextBatch();
-        assertEquals(List.of("event 3"), written.get(1));
+        writer.writeNextBatch();
+        assertEquals(List.of("event 3"), written.get(2));
     }
 
     @Test
@@ -171,7 +175,7 @@ class BlockingQueueSimpleExampleTest {
 
         assertTrue(producer.result().get());
         assertEquals(0, writer.dropped());
-        assertEquals(1, writer.queued());
+        assertEquals(2, writer.queued());
     }
 
     @Test
