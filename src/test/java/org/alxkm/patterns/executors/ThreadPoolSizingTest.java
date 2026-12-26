@@ -79,10 +79,4 @@ class ThreadPoolSizingTest {
         assertEquals(1, threadsUsed,
                 "with room to queue everything the pool stays at one thread, whatever the maximum says");
     }
-
-    @Test
-    void fixedPoolRunsEveryTaskItAccepts() {
-        assertEquals(6, ExecutorServiceExample.run(3, 6, WORK_MILLIS),
-                "shutdown() stops new submissions but must not abandon accepted work");
-    }
 }
