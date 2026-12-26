@@ -503,7 +503,7 @@ The same choices as decision trees, with the counter and thread-type cases too:
 ### Executors
 - [AbstractExecutorServiceExample.java](./src/main/java/org/alxkm/patterns/executors/AbstractExecutorServiceExample.java): Example of AbstractExecutorService usage.
 - [CompletionServiceExample.java](./src/main/java/org/alxkm/patterns/executors/CompletionServiceExample.java): Demonstrates usage of CompletionService.
-- [ExecutorServiceExample.java](./src/main/java/org/alxkm/patterns/executors/ExecutorServiceExample.java): Example of using ExecutorService.
+- [ExecutorServiceExample.java](./src/main/java/org/alxkm/patterns/executors/ExecutorServiceExample.java): What becomes of tasks that fail or never start: submit() keeps an exception in a Future that nobody may look at, and the tasks that shutdownNow() returns leave whoever waits in get() waiting for ever, unless they are cancelled.
 - [ExecutorsExample.java](./src/main/java/org/alxkm/patterns/executors/ExecutorsExample.java): Demonstrates various executor services.
 - [ScheduledThreadPoolExecutorExample.java](./src/main/java/org/alxkm/patterns/executors/ScheduledThreadPoolExecutorExample.java): Example of ScheduledThreadPoolExecutor usage.
 - [ThreadPoolExample.java](./src/main/java/org/alxkm/patterns/executors/ThreadPoolExample.java): Demonstrates thread pool usage.
@@ -968,7 +968,7 @@ Here, we reach the most extensive section of the package. This part covers inter
 
 **Executor** - This is the fundamental interface for classes that execute Runnable tasks. It decouples the task submission process from the execution mechanism.
 
-**ExecutorService** - An interface that defines a service for executing Runnable or Callable tasks. The submit methods take a task as a Callable or Runnable and return a Future through which the result can be obtained. The invokeAll methods handle lists of tasks, blocking the thread until all tasks in the provided list are completed or the specified timeout expires. The invokeAny methods block the calling thread until any one of the passed tasks completes. The interface also includes methods for graceful shutdown. Once the shutdown method is called, the service will no longer accept new tasks and will throw a RejectedExecutionException if an attempt is made to submit a task.
+**ExecutorService** - An interface that defines a service for executing Runnable or Callable tasks. The submit methods take a task as a Callable or Runnable and return a Future through which the result can be obtained. The invokeAll methods handle lists of tasks, blocking the thread until all tasks in the provided list are completed or the specified timeout expires. The invokeAny methods block the calling thread until any one of the passed tasks completes. The interface also includes methods for graceful shutdown. Once the shutdown method is called, the service will no longer accept new tasks and will throw a RejectedExecutionException if an attempt is made to submit a task. The shutdownNow method also returns the tasks that never started; cancel them, or a thread waiting in get() for one of them waits for ever.
 
 **ScheduledExecutorService** - This interface extends ExecutorService by adding capabilities for scheduling tasks to be executed after a delay or periodically.
 
@@ -1181,6 +1181,7 @@ To run specific test categories:
 
 #### Executors
 - [CompletionServiceExampleTest.java](./src/test/java/org/alxkm/patterns/executors/CompletionServiceExampleTest.java)
+- [ExecutorServiceExampleTest.java](./src/test/java/org/alxkm/patterns/executors/ExecutorServiceExampleTest.java) - A caller learns of each task whether it was done, failed or never started; after the usual shutdown recipe the pool has ended and the caller still waits, in get() and in invokeAll() alike.
 - [ThreadPoolExampleTest.java](./src/test/java/org/alxkm/patterns/executors/ThreadPoolExampleTest.java)
 
 #### Future
