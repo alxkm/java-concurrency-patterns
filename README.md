@@ -507,7 +507,7 @@ The same choices as decision trees, with the counter and thread-type cases too:
 - [ExecutorsExample.java](./src/main/java/org/alxkm/patterns/executors/ExecutorsExample.java): Demonstrates various executor services.
 - [ScheduledThreadPoolExecutorExample.java](./src/main/java/org/alxkm/patterns/executors/ScheduledThreadPoolExecutorExample.java): Example of ScheduledThreadPoolExecutor usage.
 - [ThreadPoolExample.java](./src/main/java/org/alxkm/patterns/executors/ThreadPoolExample.java): Demonstrates thread pool usage.
-- [ThreadPoolExecutorExample.java](./src/main/java/org/alxkm/patterns/executors/ThreadPoolExecutorExample.java): Example of ThreadPoolExecutor usage.
+- [ThreadPoolExecutorExample.java](./src/main/java/org/alxkm/patterns/executors/ThreadPoolExecutorExample.java): Where a new task goes (core threads, then the queue, then extra threads, which start with the newest task) and what becomes of one too many: three of the four JDK handlers can drop a task and leave whoever waits in get() waiting for ever, CallerRunsPolicy after shutdown() among them.
 
 ### Fork join pool
 - [ForkJoinMergeSort.java](./src/main/java/org/alxkm/patterns/forkjoinpool/ForkJoinMergeSort.java): Example of merge sort using ForkJoinPool.
@@ -993,7 +993,7 @@ Here, we reach the most extensive section of the package. This part covers inter
 
 **ThreadFactory** - By default, ThreadPoolExecutor uses the standard thread factory obtained through Executors.defaultThreadFactory(). If additional customization is needed, such as setting thread priority or naming threads, you can implement this interface and pass it to ThreadPoolExecutor.
 
-**RejectedExecutionHandler** - Defines a handler for tasks that cannot be executed by ThreadPoolExecutor for various reasons, such as a lack of available threads or the service being shut down. The ThreadPoolExecutor class includes several standard implementations: CallerRunsPolicy - runs the task in the calling thread; AbortPolicy - throws an exception; DiscardPolicy - silently discards the task; DiscardOldestPolicy - removes the oldest unexecuted task from the queue and retries adding the new task.
+**RejectedExecutionHandler** - Defines a handler for tasks that cannot be executed by ThreadPoolExecutor for various reasons, such as a lack of available threads or the service being shut down. The ThreadPoolExecutor class includes several standard implementations: CallerRunsPolicy - runs the task in the calling thread; AbortPolicy - throws an exception; DiscardPolicy - silently discards the task; DiscardOldestPolicy - removes the oldest unexecuted task from the queue and retries adding the new task. All but AbortPolicy can lose a task without a word, and its Future is then never completed; CallerRunsPolicy does so once the pool is shut down.
 
 ## Fork Join
 
@@ -1183,6 +1183,7 @@ To run specific test categories:
 - [CompletionServiceExampleTest.java](./src/test/java/org/alxkm/patterns/executors/CompletionServiceExampleTest.java)
 - [ExecutorServiceExampleTest.java](./src/test/java/org/alxkm/patterns/executors/ExecutorServiceExampleTest.java) - A caller learns of each task whether it was done, failed or never started; after the usual shutdown recipe the pool has ended and the caller still waits, in get() and in invokeAll() alike.
 - [ThreadPoolExampleTest.java](./src/test/java/org/alxkm/patterns/executors/ThreadPoolExampleTest.java)
+- [ThreadPoolExecutorExampleTest.java](./src/test/java/org/alxkm/patterns/executors/ThreadPoolExecutorExampleTest.java) - Which of six tasks get a thread, wait or are refused, and the fate of the task too many under seven handlers, on a full pool and after shutdown(); no test depends on how long a task takes.
 
 #### Future
 - [FutureExampleTest.java](./src/test/java/org/alxkm/patterns/future/FutureExampleTest.java)
