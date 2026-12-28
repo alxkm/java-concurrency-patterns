@@ -502,7 +502,7 @@ The same choices as decision trees, with the counter and thread-type cases too:
 
 ### Executors
 - [AbstractExecutorServiceExample.java](./src/main/java/org/alxkm/patterns/executors/AbstractExecutorServiceExample.java): Example of AbstractExecutorService usage.
-- [CompletionServiceExample.java](./src/main/java/org/alxkm/patterns/executors/CompletionServiceExample.java): Demonstrates usage of CompletionService.
+- [CompletionServiceExample.java](./src/main/java/org/alxkm/patterns/executors/CompletionServiceExample.java): The first few prices from many shops, taken in the order they arrive: failures do not count, one time limit covers all, the rest is cancelled; and why take() and then get() can wait for ever once someone stops the pool, even if the tasks that never started are cancelled.
 - [ExecutorServiceExample.java](./src/main/java/org/alxkm/patterns/executors/ExecutorServiceExample.java): What becomes of tasks that fail or never start: submit() keeps an exception in a Future that nobody may look at, and the tasks that shutdownNow() returns leave whoever waits in get() waiting for ever, unless they are cancelled.
 - [ExecutorsExample.java](./src/main/java/org/alxkm/patterns/executors/ExecutorsExample.java): Demonstrates various executor services.
 - [ScheduledThreadPoolExecutorExample.java](./src/main/java/org/alxkm/patterns/executors/ScheduledThreadPoolExecutorExample.java): Example of ScheduledThreadPoolExecutor usage.
@@ -1019,7 +1019,7 @@ Thus, by dividing into parts, it is possible to achieve their parallel processin
 
 **CompletionService** - An interface that separates the submission of asynchronous tasks from the retrieval of their results. The submit methods are used to add tasks, while the take method (blocking) and poll method (non-blocking) are used to obtain the results of completed tasks.
 
-**ExecutorCompletionService** - A wrapper around any class that implements the Executor interface, such as ThreadPoolExecutor or ForkJoinPool. It is primarily used to abstract the task submission and execution monitoring process. If tasks are completed, their results can be retrieved; otherwise, the take method will wait for completion. The default service uses LinkedBlockingQueue, but any BlockingQueue implementation can be used.
+**ExecutorCompletionService** - A wrapper around any class that implements the Executor interface, such as ThreadPoolExecutor or ForkJoinPool. It is primarily used to abstract the task submission and execution monitoring process. If tasks are completed, their results can be retrieved; otherwise, the take method will wait for completion. The default service uses LinkedBlockingQueue, but any BlockingQueue implementation can be used. A task that never ends up on that queue, because shutdownNow() took it out of the pool, leaves take() waiting for ever, so prefer poll() with a limit. See [CompletionServiceExample](./src/main/java/org/alxkm/patterns/executors/CompletionServiceExample.java).
 
 ## Locks
 
@@ -1180,7 +1180,7 @@ To run specific test categories:
 - [DoubleCheckedLockingSingletonTest.java](./src/test/java/org/alxkm/patterns/doublechecklocking/DoubleCheckedLockingSingletonTest.java)
 
 #### Executors
-- [CompletionServiceExampleTest.java](./src/test/java/org/alxkm/patterns/executors/CompletionServiceExampleTest.java)
+- [CompletionServiceExampleTest.java](./src/test/java/org/alxkm/patterns/executors/CompletionServiceExampleTest.java) - Prices come in order of arrival and the shop still busy is interrupted; with the pool stopped, a stack trace shows the caller waiting for ever in take() or in get(), depending on how it was stopped, while firstQuotes() returns.
 - [ExecutorServiceExampleTest.java](./src/test/java/org/alxkm/patterns/executors/ExecutorServiceExampleTest.java) - A caller learns of each task whether it was done, failed or never started; after the usual shutdown recipe the pool has ended and the caller still waits, in get() and in invokeAll() alike.
 - [ThreadPoolExampleTest.java](./src/test/java/org/alxkm/patterns/executors/ThreadPoolExampleTest.java)
 - [ThreadPoolExecutorExampleTest.java](./src/test/java/org/alxkm/patterns/executors/ThreadPoolExecutorExampleTest.java) - Which of six tasks get a thread, wait or are refused, and the fate of the task too many under seven handlers, on a full pool and after shutdown(); no test depends on how long a task takes.

@@ -148,7 +148,9 @@ public final class ExecutorServiceExample {
 
     /**
      * Stops the pool. Accepted tasks get some time to finish. After that the running ones are interrupted
-     * and the ones that never started are cancelled, so that whoever waits for them is told.
+     * and the ones that never started are cancelled, so that whoever waits for them is told. This does not
+     * reach the futures of a CompletionService, which gives the pool wrappers and keeps the futures to
+     * itself; {@link CompletionServiceExample} shows what to do there.
      *
      * @param pool     the pool to stop.
      * @param patience how long to wait for the tasks, and then again for the interrupted ones.
