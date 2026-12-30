@@ -18,19 +18,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Timeout(value = 60, unit = TimeUnit.SECONDS)
 class ExecutorsExampleTest {
 
-    /** Short enough to keep the suite quick, long enough that the tasks genuinely overlap. */
-    private static final long WORK_MILLIS = 100;
-
-    /** Both ExecutorsExample flavours submit this many tasks. */
+    /** ExecutorsExample submits this many tasks to each pool. */
     private static final int TASKS = 5;
 
     @Test
     void fixedPoolCapsTheThreadCountBelowTheTaskCount() {
-        int threadsUsed = ExecutorsExample.fixedThreadPoolExample(WORK_MILLIS);
-
-        assertTrue(threadsUsed <= 3,
-                "a fixed pool of 3 should never exceed 3 threads, used " + threadsUsed);
-        assertTrue(threadsUsed > 0, "the tasks should have run somewhere");
+        assertEquals(3, ExecutorsExample.fixedThreadPoolExample());
     }
 
     /**
@@ -39,20 +32,17 @@ class ExecutorsExampleTest {
      */
     @Test
     void singleThreadExecutorUsesExactlyOneThread() {
-        assertEquals(1, ExecutorsExample.singleThreadExecutorExample(WORK_MILLIS));
+        assertEquals(1, ExecutorsExample.singleThreadExecutorExample());
     }
 
     /**
-     * A cached pool creates a thread whenever none is free, so with tasks that overlap it ends up
-     * with more threads than the fixed pool allows. That is convenient and is also why it is the
-     * wrong default for load you do not control: the thread count follows the arrival rate.
+     * A cached pool creates a thread whenever none is free, so tasks that overlap get one each. That is
+     * convenient and is also why it is the wrong default for load you do not control: the thread count
+     * follows the arrival rate.
      */
     @Test
-    void cachedPoolGrowsBeyondWhatAFixedPoolWouldAllow() {
-        int cached = ExecutorsExample.cachedThreadPoolExample(WORK_MILLIS);
-
-        assertTrue(cached >= 1 && cached <= TASKS,
-                "a cached pool should use between 1 and " + TASKS + " threads, used " + cached);
+    void cachedPoolStartsAThreadForEveryTaskThatOverlaps() {
+        assertEquals(TASKS, ExecutorsExample.cachedThreadPoolExample());
     }
 
     @Test
