@@ -506,7 +506,7 @@ The same choices as decision trees, with the counter and thread-type cases too:
 - [ExecutorServiceExample.java](./src/main/java/org/alxkm/patterns/executors/ExecutorServiceExample.java): What becomes of tasks that fail or never start: submit() keeps an exception in a Future that nobody may look at, and the tasks that shutdownNow() returns leave whoever waits in get() waiting for ever, unless they are cancelled.
 - [ExecutorsExample.java](./src/main/java/org/alxkm/patterns/executors/ExecutorsExample.java): The same five overlapping tasks given to a fixed pool of 3, a cached pool and a single-thread executor, which use 3, 5 and 1 threads.
 - [ScheduledThreadPoolExecutorExample.java](./src/main/java/org/alxkm/patterns/executors/ScheduledThreadPoolExecutorExample.java): Example of ScheduledThreadPoolExecutor usage.
-- [ThreadPoolExample.java](./src/main/java/org/alxkm/patterns/executors/ThreadPoolExample.java): Demonstrates thread pool usage.
+- [ThreadPoolExample.java](./src/main/java/org/alxkm/patterns/executors/ThreadPoolExample.java): A fixed pool uses as many threads as its size, or as there are tasks if those are fewer: until it has all its threads, it starts a new one for every task.
 - [ThreadPoolExecutorExample.java](./src/main/java/org/alxkm/patterns/executors/ThreadPoolExecutorExample.java): Where a new task goes (core threads, then the queue, then extra threads, which start with the newest task) and what becomes of one too many: three of the four JDK handlers can drop a task and leave whoever waits in get() waiting for ever, CallerRunsPolicy after shutdown() among them.
 
 ### Fork join pool

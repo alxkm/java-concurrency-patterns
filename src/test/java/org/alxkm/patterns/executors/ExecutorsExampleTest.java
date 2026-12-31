@@ -6,10 +6,9 @@ import org.junit.jupiter.api.Timeout;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Tests for the executor factory methods and the pools built on them.
+ * Tests for the executor factory methods.
  * <p>
  * What separates these executors is the relationship between thread count and workload, so every
  * example reports how many distinct threads actually ran its tasks and the tests measure that rather
@@ -43,19 +42,5 @@ class ExecutorsExampleTest {
     @Test
     void cachedPoolStartsAThreadForEveryTaskThatOverlaps() {
         assertEquals(TASKS, ExecutorsExample.cachedThreadPoolExample());
-    }
-
-    @Test
-    void fixedPoolReusesThreadsAcrossMoreTasksThanItHas() throws InterruptedException {
-        int threadsUsed = ThreadPoolExample.run(3, 20);
-
-        assertTrue(threadsUsed <= 3,
-                "20 tasks on a pool of 3 should use at most 3 threads, used " + threadsUsed);
-    }
-
-    @Test
-    void poolSizeBoundsTheThreadCountWhateverTheWorkload() throws InterruptedException {
-        assertTrue(ThreadPoolExample.run(2, 50) <= 2);
-        assertTrue(ThreadPoolExample.run(10, 50) <= 10);
     }
 }

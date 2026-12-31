@@ -1,7 +1,7 @@
 package org.alxkm.patterns.executors;
+
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -11,19 +11,18 @@ import java.util.concurrent.TimeUnit;
  * The ThreadPoolExample class demonstrates the use of an ExecutorService to manage a fixed thread pool.
  */
 public class ThreadPoolExample {
-    /**
-     * The main method of the example program.
-     * Creates a fixed thread pool with 10 threads and submits 20 tasks to be executed concurrently.
-     * The ExecutorService is then shut down to stop accepting new tasks.
-     *
-     * @param args The command-line arguments (unused).
-     */
     /** Pool size used by the demo in main. */
     private static final int DEMO_POOL_SIZE = 10;
 
     /** Task count used by the demo in main. */
     private static final int DEMO_TASKS = 20;
 
+    /**
+     * Runs 20 tasks on a pool of 10 threads and prints how many threads it took.
+     *
+     * @param args not used.
+     * @throws InterruptedException if interrupted while waiting for the tasks.
+     */
     public static void main(String[] args) throws InterruptedException {
         int threadsUsed = run(DEMO_POOL_SIZE, DEMO_TASKS);
         System.out.println("Ran " + DEMO_TASKS + " tasks on " + threadsUsed + " distinct threads.");
@@ -33,11 +32,12 @@ public class ThreadPoolExample {
      * Submits the tasks to a fixed pool and waits for them to finish.
      *
      * The number of threads is the thing worth noticing: it is bounded by the pool, not by the number
-     * of tasks, so twenty tasks on a pool of ten never produce twenty threads.
+     * of tasks, so twenty tasks on a pool of ten use ten threads. Until it has all of them, a fixed pool
+     * starts a new thread for every task, even if one that it already has is idle.
      *
      * @param poolSize  how many threads the pool keeps.
      * @param taskCount how many tasks to submit.
-     * @return how many distinct threads ran the tasks, never more than poolSize.
+     * @return how many distinct threads ran the tasks: poolSize, or taskCount if there are fewer tasks.
      * @throws InterruptedException if this thread is interrupted while waiting for the pool to drain.
      */
     public static int run(int poolSize, int taskCount) throws InterruptedException {
