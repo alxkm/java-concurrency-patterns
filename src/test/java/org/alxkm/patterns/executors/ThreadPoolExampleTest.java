@@ -1,34 +1,28 @@
 package org.alxkm.patterns.executors;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+/**
+ * How many threads a fixed pool uses. The number is exact: until the pool has all its threads it starts a
+ * new one for every task, even if others are idle, and that thread begins with that task.
+ */
+@Timeout(value = 60, unit = SECONDS)
+class ThreadPoolExampleTest {
 
-public class ThreadPoolExampleTest {
+    @ParameterizedTest(name = "a pool of {0} runs {1} tasks on {2} threads")
+    @CsvSource({"1, 5, 1", "3, 20, 3", "2, 50, 2", "10, 10, 10", "10, 4, 4", "5, 0, 0"})
+    void aPoolUsesOneThreadPerTaskUpToItsSize(int poolSize, int tasks, int threads) throws InterruptedException {
+        assertEquals(threads, ThreadPoolExample.run(poolSize, tasks));
+    }
 
-    /**
-     * This test method verifies the execution of tasks in a thread pool using
-     * the ExecutorService. It submits 20 tasks to a fixed thread pool of size 10,
-     * each task simply decrements a CountDownLatch. It then shuts down the
-     * executor service and waits for all tasks to complete within 1 second,
-     * ensuring that all tasks executed successfully.
-     */
     @Test
-    public void testThreadPoolExecution() throws InterruptedException {
-        ExecutorService executorService = Executors.newFixedThreadPool(10);
-        CountDownLatch latch = new CountDownLatch(20);
-
-        for (int i = 0; i < 20; i++) {
-            executorService.execute(() -> {
-                latch.countDown();
-            });
-        }
-        executorService.shutdown();
-        assertTrue(latch.await(1, TimeUnit.SECONDS));
+    void theExampleEnds() throws InterruptedException {
+        ThreadPoolExample.main(new String[0]);
     }
 }
