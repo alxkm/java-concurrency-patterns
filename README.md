@@ -541,7 +541,7 @@ The same choices as decision trees, with the counter and thread-type cases too:
 - [ReentrantLockExample.java](./src/main/java/org/alxkm/patterns/reentrantlock/ReentrantLockExample.java): Opposite transfers between two accounts: lock() deadlocks and the JVM reports it, tryLock() with a random back-off does not. Also lockInterruptibly() against lock().
 
 ### Mutex
-- [MutexExample.java](./src/main/java/org/alxkm/patterns/mutex/MutexExample.java): Demonstrates usage of a mutex.
+- [MutexExample.java](./src/main/java/org/alxkm/patterns/mutex/MutexExample.java): A counter guarded by a ReentrantLock, which is taken for reading the counter as well as for changing it.
 
 ### Semaphore
 - [SemaphoreExample.java](./src/main/java/org/alxkm/patterns/semaphore/SemaphoreExample.java): Demonstrates usage of a semaphore.
