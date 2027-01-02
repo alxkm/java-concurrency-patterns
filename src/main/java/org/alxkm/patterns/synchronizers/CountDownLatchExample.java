@@ -3,9 +3,11 @@ package org.alxkm.patterns.synchronizers;
 import java.util.concurrent.CountDownLatch;
 
 /**
- * The CountDownLatchExample class demonstrates the usage of CountDownLatch, which is a synchronization aid that allows
- * one or more threads to wait until a set of operations being performed in other threads completes. It is useful for
- * scenarios where you want a thread to wait for other threads to complete certain tasks before proceeding.
+ * A CountDownLatch lets threads wait until a number of tasks in other threads have ended.
+ * <p>
+ * The count goes down in a finally block. Without it, a task that throws never counts down, and whoever
+ * waits for the tasks waits for ever. So the latch says that all the tasks have ended, not that they
+ * succeeded.
  */
 public class CountDownLatchExample {
     private final CountDownLatch latch;
@@ -13,39 +15,40 @@ public class CountDownLatchExample {
     /**
      * Constructs a CountDownLatchExample with the given count.
      *
-     * @param count The number of times the {@link #performTask()} method must be invoked before threads waiting
-     *              at the latch are released.
+     * @param count how many tasks must end before the threads waiting at the latch go on.
      */
     public CountDownLatchExample(int count) {
         this.latch = new CountDownLatch(count);
     }
 
     /**
-     * Simulates the completion of a task and decrements the latch count.
+     * Runs a task on the calling thread and counts down when it ends, also if it ends by throwing.
+     *
+     * @param task the task.
      */
-    public void performTask() {
-        // Simulate task completion
-        System.out.println(Thread.currentThread().getName() + " completed a task.");
-        latch.countDown();
+    public void performTask(Runnable task) {
+        try {
+            task.run();
+        } finally {
+            latch.countDown();
+        }
     }
 
     /**
-     * Causes the current thread to wait until the latch count reaches zero, indicating that all tasks have completed.
+     * Waits until as many tasks have ended as the latch was created for. Returns at once if they have.
      *
-     * @throws InterruptedException If the current thread is interrupted while waiting.
+     * @throws InterruptedException if the current thread is interrupted while waiting.
      */
     public void waitForCompletion() throws InterruptedException {
         latch.await();
-        System.out.println("All tasks completed. Proceeding...");
     }
 
     /**
-     * Gets the CountDownLatch associated with this example.
+     * Counts the tasks that have not ended yet.
      *
-     * @return The CountDownLatch object.
+     * @return how many tasks are still to end.
      */
-    public CountDownLatch getLatch() {
-        return latch;
+    public long remaining() {
+        return latch.getCount();
     }
 }
-

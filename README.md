@@ -528,7 +528,7 @@ The same choices as decision trees, with the counter and thread-type cases too:
 ### Synchronizers
 - [Barrier.java](./src/main/java/org/alxkm/patterns/synchronizers/Barrier.java): A thin wrapper exposing CyclicBarrier's await.
 - [BarrierExample.java](./src/main/java/org/alxkm/patterns/synchronizers/BarrierExample.java): Workers sum in rounds and the barrier action merges each round; a worker that fails breaks the barrier so the others do not wait for it forever.
-- [CountDownLatchExample.java](./src/main/java/org/alxkm/patterns/synchronizers/CountDownLatchExample.java): Demonstrates usage of CountDownLatch.
+- [CountDownLatchExample.java](./src/main/java/org/alxkm/patterns/synchronizers/CountDownLatchExample.java): Waiting until a number of tasks have ended; the count goes down in a finally block, or a task that throws would leave the waiting thread there for ever.
 - [ExchangerExample.java](./src/main/java/org/alxkm/patterns/synchronizers/ExchangerExample.java): Demonstrates usage of Exchanger.
 - [PhaserExample.java](./src/main/java/org/alxkm/patterns/synchronizers/PhaserExample.java): Workers move through phases in step, and those with less to do leave without holding up the rest.
 - [SemaphorePrintQueueExample.java](./src/main/java/org/alxkm/patterns/synchronizers/SemaphorePrintQueueExample.java): Demonstrates a print queue using semaphore.

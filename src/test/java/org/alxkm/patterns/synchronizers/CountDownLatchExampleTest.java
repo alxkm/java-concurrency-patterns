@@ -1,46 +1,50 @@
 package org.alxkm.patterns.synchronizers;
 
+import org.alxkm.testsupport.Await;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.FutureTask;
 
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
-public class CountDownLatchExampleTest {
+/**
+ * When a thread that waits for other threads' tasks goes on.
+ */
+@Timeout(value = 30, unit = SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+class CountDownLatchExampleTest {
 
-    /**
-     * The CountDownLatchExample class has a CountDownLatch initialized with a given count.
-     * The performTask method simulates task completion by printing a message and decrementing the latch count using countDown().
-     * The waitForCompletion method waits until the latch count reaches zero using await(), indicating that all tasks have completed.
-     * The getLatch method provides access to the latch for testing purposes.
-     * <p>
-     * The test initializes CountDownLatchExample with a task count of 5.
-     * An ExecutorService with a fixed thread pool is used to submit tasks that perform work and count down the latch.
-     * The waitForCompletion method is called to wait for all tasks to complete.
-     * The test verifies that the latch count reached zero, ensuring all tasks were completed.
-     * The ExecutorService is then shut down and awaits termination.
-     */
     @Test
-    public void testCountDownLatch() throws InterruptedException {
-        int taskCount = 5;
-        CountDownLatchExample example = new CountDownLatchExample(taskCount);
-        ExecutorService executorService = Executors.newFixedThreadPool(taskCount);
+    void theWaitEndsWithTheLastTask() throws Exception {
+        CountDownLatchExample tasks = new CountDownLatchExample(2);
+        FutureTask<Long> waiting = new FutureTask<>(() -> {
+            tasks.waitForCompletion();
+            return tasks.remaining();
+        });
+        Thread waiter = Thread.ofPlatform().daemon().start(waiting);
 
-        // Submit tasks to the executor service
-        for (int i = 0; i < taskCount; i++) {
-            executorService.submit(example::performTask);
-        }
+        tasks.performTask(() -> assertEquals(2, tasks.remaining(), "a task counts when it ends"));
+        Await.until("the waiter to wait", () -> waiter.getState() == Thread.State.WAITING);
+        assertFalse(waiting.isDone());
+        tasks.performTask(() -> { });
 
-        // Wait for all tasks to complete
-        example.waitForCompletion();
+        assertEquals(0, waiting.get());
+    }
 
-        // Verify that the latch count reached zero
-        assertEquals(0, example.getLatch().getCount());
+    @Test
+    void aTaskThatThrowsCountsToo() throws InterruptedException {
+        CountDownLatchExample tasks = new CountDownLatchExample(1);
+        RuntimeException failure = new IllegalStateException("failed");
 
-        // Shutdown the executor service
-        executorService.shutdown();
-        executorService.awaitTermination(1, TimeUnit.MINUTES);
+        assertSame(failure, assertThrows(IllegalStateException.class, () -> tasks.performTask(() -> {
+            throw failure;
+        })));
+
+        assertEquals(0, tasks.remaining());
+        tasks.waitForCompletion();
     }
 }
